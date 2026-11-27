@@ -17,7 +17,12 @@
     "db:migrate": "tsx --conditions=react-server scripts/crm/migrate.ts",
     "db:seed": "tsx --conditions=react-server scripts/crm/seed.ts",
     "crm:create-admin": "tsx --conditions=react-server scripts/crm/create-admin.ts",
-    "crm:preflight": "tsx scripts/crm/preflight.ts"
+    "crm:preflight": "tsx scripts/crm/preflight.ts",
+    "loadtest:fingerprint": "tsx --conditions=react-server scripts/loadtest/fingerprint.ts",
+    "loadtest:preflight": "tsx --conditions=react-server scripts/loadtest/local-preflight.ts",
+    "loadtest:generate": "tsx --conditions=react-server scripts/loadtest/generate.ts",
+    "loadtest:sessions": "tsx --conditions=react-server scripts/loadtest/sessions.ts",
+    "loadtest:cleanup": "tsx --conditions=react-server scripts/loadtest/cleanup.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.17",
