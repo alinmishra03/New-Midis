@@ -73,10 +73,10 @@ async function MonthView({ from, to, today }: { from: string; to: string; today:
   const on = (d: string) => events.filter((e) => e.date === d || (e.endDate && e.date <= d && e.endDate >= d));
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-c-border px-5 py-3">
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <Link href={`/crm/calendar?month=${prev}`} className={buttonClass("ghost", "icon")} aria-label="Previous month">
               <ChevronLeft />
             </Link>

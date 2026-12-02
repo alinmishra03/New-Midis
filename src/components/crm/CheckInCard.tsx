@@ -146,8 +146,8 @@ export function CheckInCard({ state }: { state: CheckInState }) {
         )}
       </div>
 
-      <p className="mt-3 flex items-center gap-1.5 text-xs text-c-subtle">
-        <MapPin className="size-3.5" /> {state.scheduleLabel}
+      <p className="mt-3 flex items-center gap-1.5 text-xs wrap-anywhere text-c-subtle">
+        <MapPin className="size-3.5 shrink-0" /> {state.scheduleLabel}
         {state.wfhApproved && " · WFH approved today"}
         {state.onLeave === "half" && " · Half-day leave today"}
       </p>

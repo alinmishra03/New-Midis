@@ -106,9 +106,9 @@ export function WelcomeCard({ date, greeting, subtitle, role, actions }: { date:
           <p className="flex items-center gap-1.5 text-[0.8125rem] text-c-muted">
             <CalendarDays aria-hidden className="size-3.5" /> {date}
           </p>
-          <h1 className="mt-1 text-xl font-semibold tracking-[-0.02em] text-c-fg sm:text-2xl">{greeting}</h1>
+          <h1 className="mt-1 text-xl font-semibold tracking-[-0.02em] wrap-break-word text-c-fg sm:text-2xl">{greeting}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-c-muted">
-            {subtitle && <span>{subtitle}</span>}
+            {subtitle && <span className="min-w-0 wrap-anywhere">{subtitle}</span>}
             <Badge tone="accent">{role}</Badge>
           </div>
         </div>
@@ -137,8 +137,8 @@ export function LeaveBalances({ balances }: { balances: Personal["balances"] }) 
         return (
           <li key={b.leaveTypeId}>
             <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[0.8125rem]">
-              <span className="flex items-center gap-2">
-                <span aria-hidden className="size-2 rounded-full" style={{ background: b.color }} />
+              <span className="flex min-w-0 items-center gap-2 wrap-anywhere">
+                <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: b.color }} />
                 {b.name}
               </span>
               <span className="tabular text-c-muted">
@@ -262,7 +262,7 @@ export function AnnouncementList({ items }: { items: Awaited<ReturnType<typeof r
               <Badge>{humanize(a.category)}</Badge>
               <span className="text-xs text-c-subtle">{a.publishedAt ? formatRelative(a.publishedAt) : ""}</span>
             </span>
-            <span className="mt-1.5 block text-sm font-medium">{a.title}</span>
+            <span className="mt-1.5 block text-sm font-medium wrap-break-word">{a.title}</span>
             <span className="mt-0.5 line-clamp-2 block text-[0.8125rem] text-c-muted">{a.body}</span>
           </Link>
         </li>
@@ -280,7 +280,7 @@ export function ActivityList({ items }: { items: { id: number; summary: string; 
         <li key={a.id} className="relative flex gap-3 pb-4 text-[0.8125rem] last:pb-0">
           {i < items.length - 1 && <span aria-hidden className="absolute top-3.5 bottom-0 left-[3px] w-px bg-c-border" />}
           <span aria-hidden className="relative mt-1.5 size-[7px] shrink-0 rounded-full border border-c-border-strong bg-c-surface" />
-          <span className="min-w-0">
+          <span className="min-w-0 wrap-anywhere">
             <span className="block text-c-fg">{a.summary}</span>
             <span className="text-xs text-c-subtle">
               {a.actorEmail ? `${a.actorEmail} · ` : ""}

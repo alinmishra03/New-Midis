@@ -210,7 +210,9 @@ function NotificationBell({ initialUnread }: { initialUnread: number }) {
         )}
       </button>
       {open && (
-        <div className={cn(panel, "w-[min(22rem,calc(100vw-1.5rem))] -right-12 sm:right-0")}>
+        // Phones: spans the screen with a 0.75rem margin, just under the 4rem header (the bell's position varies
+        // with the header contents, so offsetting from it ran off the left edge). sm and up: unchanged.
+        <div className={cn(panel, "max-sm:fixed max-sm:inset-x-3 max-sm:top-16 sm:w-[22rem]")}>
           <div className="flex items-center justify-between border-b border-c-border px-4 py-3">
             <p className="flex items-center gap-2 text-sm font-semibold">
               Notifications
@@ -467,7 +469,10 @@ export function AppShell({
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* overflow-x-clip: one over-wide element (a long email, URL or name) must not widen the page. On phones
+          that makes the browser zoom the whole layout out, leaving the portal in a strip with blank space beside it.
+          `clip` (not `hidden`) creates no scroll container, so the sticky header still sticks. */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         {/* Horizontal padding matches <main>, so the header's edges line up with the page content. */}
         <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-2 border-b border-c-border bg-c-surface/90 px-4 backdrop-blur sm:gap-3 sm:px-6 lg:px-8">
           <button type="button" onClick={() => setDrawer(true)} className={cn(iconButton(drawer), "-ml-1.5 lg:hidden")} aria-label="Open navigation" aria-expanded={drawer}>

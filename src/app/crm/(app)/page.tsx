@@ -121,7 +121,7 @@ export default async function DashboardPage() {
 
       {/* ------------------------------------------------ my day (everyone) */}
       {personal && checkIn && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card>
             <CardHeader title="Today's attendance" action={<ViewAll href="/crm/attendance">History</ViewAll>} />
             <CardBody>
@@ -160,7 +160,7 @@ export default async function DashboardPage() {
 
       {/* -------------------------------------------------- personal lists */}
       {personal && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <ListCard title="My tasks" action={<ViewAll href="/crm/tasks" />} className="lg:col-span-2">
             <TaskList tasks={personal.myTasks} />
           </ListCard>
@@ -170,7 +170,7 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <ListCard title="Announcements" action={<ViewAll href="/crm/announcements" />} className="lg:col-span-2">
           <AnnouncementList items={announcements} />
         </ListCard>
@@ -180,7 +180,7 @@ export default async function DashboardPage() {
       </div>
 
       {personal && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <ListCard title="Pending leave requests" action={<ViewAll href="/crm/leave" />}>
             {personal.pendingLeave.length ? (
               <ul className="divide-y divide-c-border">
@@ -237,7 +237,7 @@ async function CompanySection({ admin }: { admin: boolean }) {
         <StatCard label="New joiners" value={stats.newJoiners} hint="Last 30 days" icon={<UserPlus />} href="/crm/employees?sort=joined" />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Attendance rate" description="Share of staff checked in, last 14 working days" />
           <CardBody>
@@ -249,7 +249,7 @@ async function CompanySection({ admin }: { admin: boolean }) {
         </ListCard>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader title="Employees by department" action={<ViewAll href="/crm/employees" />} />
           <CardBody>
@@ -297,7 +297,7 @@ async function CompanySection({ admin }: { admin: boolean }) {
       </div>
 
       {overview && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card>
             <CardHeader title="Recruitment" description={`${overview.recruitment.openJobs} open position${overview.recruitment.openJobs === 1 ? "" : "s"}`} action={<ViewAll href="/crm/recruitment" />} />
             <CardBody>
@@ -359,7 +359,7 @@ async function TeamSection() {
         <StatCard label="On leave today" value={s.onLeaveToday} icon={<CalendarOff />} tone="accent" />
         <StatCard label="Pending approvals" value={team.approvals.leave.length + team.approvals.wfh.length + team.approvals.corrections} icon={<ListChecks />} tone="warning" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <ListCard title="Team availability today" action={<ViewAll href="/crm/attendance?tab=team" />} className="lg:col-span-2">
           <TeamRoster roster={team.roster} />
         </ListCard>
@@ -367,7 +367,7 @@ async function TeamSection() {
           <PendingApprovals approvals={team.approvals} />
         </ListCard>
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader title="Team task progress" action={<ViewAll href="/crm/tasks?view=team" />} />
           <TeamTasks tasks={team.tasks} />
@@ -402,7 +402,7 @@ async function PayrollSection() {
   const overview = await adminOverview();
   return (
     <DashboardSection id="payroll-h" title="Payroll" description="The latest payroll run.">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard label="Latest run" value={overview.payroll?.label ?? "None yet"} icon={<Wallet />} href="/crm/payroll" />
         <StatCard label="Net pay" value={overview.payroll ? inr.format(overview.payroll.net) : "—"} hint={overview.payroll ? `${overview.payroll.employees} payslips` : undefined} />
         <StatCard label="Status" value={overview.payroll ? <StatusBadge status={overview.payroll.status} /> : "—"} />
