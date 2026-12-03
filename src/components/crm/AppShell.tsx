@@ -2,6 +2,7 @@
 
 import {
   Bell,
+  Check,
   Briefcase,
   Calendar,
   CalendarOff,
@@ -98,14 +99,14 @@ function groupNav(items: NavItem[]) {
 function NavList({ items, onNavigate, collapsed = false }: { items: NavItem[]; onNavigate?: () => void; collapsed?: boolean }) {
   const pathname = usePathname();
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {groupNav(items).map((group, gi) => (
         <div key={group.label ?? gi}>
           {group.label &&
             (collapsed ? (
               <div aria-hidden className="mx-auto mb-2 h-px w-6 bg-c-border" />
             ) : (
-              <p className="mb-1 px-3 text-[0.6875rem] font-semibold tracking-[0.06em] text-c-subtle uppercase">{group.label}</p>
+              <p className="mb-1 px-3 text-2xs font-semibold tracking-[0.06em] text-c-subtle uppercase">{group.label}</p>
             ))}
           <ul className="space-y-0.5">
             {group.items.map((item) => {
@@ -160,7 +161,7 @@ function useDismiss(open: boolean, close: () => void) {
   return ref;
 }
 
-const panel = "crm-enter absolute right-0 top-full z-50 mt-2 rounded-xl border border-c-border bg-c-surface shadow-c-lg";
+const panel = "crm-enter absolute right-0 top-full z-50 mt-2 rounded-xl border border-c-border bg-c-surface shadow-c-md";
 
 /** Header icon button; `open` keeps it highlighted while its menu is showing. */
 const iconButton = (open: boolean) =>
@@ -204,7 +205,7 @@ function NotificationBell({ initialUnread }: { initialUnread: number }) {
       >
         <Bell className="size-[1.1rem]" />
         {unread > 0 && (
-          <span className="tabular absolute top-1 right-1 flex min-w-4 items-center justify-center rounded-full bg-c-accent px-1 text-[0.625rem] leading-4 font-semibold text-c-on-accent ring-2 ring-c-surface">
+          <span className="tabular absolute top-1 right-1 flex min-w-4 items-center justify-center rounded-full bg-c-accent px-1 text-2xs leading-4 font-semibold text-c-on-accent ring-2 ring-c-surface">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -213,7 +214,7 @@ function NotificationBell({ initialUnread }: { initialUnread: number }) {
         // Phones: spans the screen with a 0.75rem margin, just under the 4rem header (the bell's position varies
         // with the header contents, so offsetting from it ran off the left edge). sm and up: unchanged.
         <div className={cn(panel, "max-sm:fixed max-sm:inset-x-3 max-sm:top-16 sm:w-[22rem]")}>
-          <div className="flex items-center justify-between border-b border-c-border px-4 py-3">
+          <div className="flex items-center justify-between border-b border-c-divider px-4 py-3">
             <p className="flex items-center gap-2 text-sm font-semibold">
               Notifications
               {unread > 0 && <span className="tabular rounded-full bg-c-accent-soft px-1.5 text-xs font-medium text-c-accent-text">{unread}</span>}
@@ -250,16 +251,16 @@ function NotificationBell({ initialUnread }: { initialUnread: number }) {
                 ))}
               </li>
             ) : items.length === 0 ? (
-              <li className="flex flex-col items-center gap-2 px-4 py-8 text-center text-[0.8125rem] text-c-subtle">
+              <li className="flex flex-col items-center gap-2 px-4 py-8 text-center text-ui text-c-subtle">
                 <CircleCheck aria-hidden className="size-5 text-c-success" />
                 You&apos;re all caught up.
               </li>
             ) : (
               items.map((n) => (
-                <li key={n.id} className="border-b border-c-border last:border-0">
+                <li key={n.id} className="border-b border-c-divider last:border-0">
                   <button
                     type="button"
-                    className="flex w-full gap-3 px-4 py-3 text-left hover:bg-c-hover"
+                    className="flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-c-hover"
                     onClick={() =>
                       start(async () => {
                         if (!n.read) {
@@ -274,16 +275,16 @@ function NotificationBell({ initialUnread }: { initialUnread: number }) {
                   >
                     <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read ? "bg-transparent" : "bg-c-accent")} />
                     <span className="min-w-0">
-                      <span className={cn("block text-[0.8125rem]", n.read ? "text-c-muted" : "font-medium text-c-fg")}>{n.title}</span>
+                      <span className={cn("block text-ui", n.read ? "text-c-muted" : "font-medium text-c-fg")}>{n.title}</span>
                       {n.body && <span className="mt-0.5 line-clamp-2 block text-xs text-c-muted">{n.body}</span>}
-                      <span className="mt-1 block text-[0.6875rem] text-c-subtle">{formatRelative(new Date(n.createdAt))}</span>
+                      <span className="mt-1 block text-2xs text-c-subtle">{formatRelative(new Date(n.createdAt))}</span>
                     </span>
                   </button>
                 </li>
               ))
             )}
           </ul>
-          <Link href="/crm/notifications" onClick={() => setOpen(false)} className="block border-t border-c-border px-4 py-2.5 text-center text-[0.8125rem] font-medium text-c-accent-text hover:bg-c-hover">
+          <Link href="/crm/notifications" onClick={() => setOpen(false)} className="block border-t border-c-divider px-4 py-2.5 text-center text-ui font-medium text-c-accent-text transition-colors hover:bg-c-hover">
             View all notifications
           </Link>
         </div>
@@ -328,10 +329,11 @@ function ThemeSwitcher({ initial }: { initial: ShellUser["theme"] }) {
                 setOpen(false);
                 void setTheme(t.key);
               }}
-              className={cn("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-c-hover", theme === t.key ? "text-c-fg" : "text-c-muted")}
+              className={cn("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors hover:bg-c-hover", theme === t.key ? "font-medium text-c-fg" : "text-c-muted hover:text-c-fg")}
             >
               <t.icon className="size-4" />
               {t.label}
+              {theme === t.key && <Check aria-hidden className="ml-auto size-4 text-c-accent-text" />}
             </button>
           ))}
         </div>
@@ -354,25 +356,25 @@ function UserMenu({ user }: { user: ShellUser }) {
       >
         <Avatar name={user.name} photoFileId={user.photoFileId} size={30} />
         <span className="hidden text-left md:block">
-          <span className="block max-w-[10rem] truncate text-[0.8125rem] leading-tight font-medium">{user.name}</span>
-          <span className="block text-[0.6875rem] leading-tight text-c-subtle">{user.roleName}</span>
+          <span className="block max-w-[10rem] truncate text-ui leading-tight font-medium">{user.name}</span>
+          <span className="block text-2xs leading-tight text-c-subtle">{user.roleName}</span>
         </span>
         <ChevronDown className={cn("hidden size-4 text-c-subtle transition-transform duration-150 md:block", open && "rotate-180")} />
       </button>
       {open && (
         <div className={cn(panel, "w-64 p-1")} role="menu">
-          <div className="flex items-center gap-3 border-b border-c-border px-3 py-3">
+          <div className="flex items-center gap-3 border-b border-c-divider px-3 py-3">
             <Avatar name={user.name} photoFileId={user.photoFileId} size={36} />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{user.name}</p>
               <p className="truncate text-xs text-c-muted">{user.email}</p>
-              <span className="mt-1 inline-flex rounded-full bg-c-accent-soft px-2 py-0.5 text-[0.6875rem] font-medium text-c-accent-text">{user.roleName}</span>
+              <span className="mt-1 inline-flex rounded-full bg-c-accent-soft px-2 py-0.5 text-2xs font-medium text-c-accent-text">{user.roleName}</span>
             </div>
           </div>
           <Link href="/crm/profile" onClick={() => setOpen(false)} className="mt-1 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-c-muted transition-colors hover:bg-c-hover hover:text-c-fg" role="menuitem">
             <UserCog className="size-4" /> My profile & settings
           </Link>
-          <form action={logout} className="mt-1 border-t border-c-border pt-1">
+          <form action={logout} className="mt-1 border-t border-c-divider pt-1">
             <button type="submit" className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-c-muted transition-colors hover:bg-c-danger-soft hover:text-c-danger" role="menuitem">
               <LogOut className="size-4" /> Sign out
             </button>
@@ -429,10 +431,10 @@ export function AppShell({
         <NavList items={nav} onNavigate={onNavigate} collapsed={rail} />
       </nav>
       {onNavigate ? (
-        <div className="border-t border-c-border px-5 py-3 text-[0.6875rem] text-c-subtle">MIDIS Employee Portal</div>
+        <div className="border-t border-c-border px-5 py-3 text-2xs text-c-subtle">MIDIS Employee Portal</div>
       ) : (
         <div className={cn("flex items-center border-t border-c-border py-2", rail ? "justify-center px-2" : "justify-between pr-2 pl-5")}>
-          {!rail && <span className="truncate text-[0.6875rem] text-c-subtle">MIDIS Employee Portal</span>}
+          {!rail && <span className="truncate text-2xs text-c-subtle">MIDIS Employee Portal</span>}
           <button
             type="button"
             onClick={toggleCollapsed}

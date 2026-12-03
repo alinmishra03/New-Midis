@@ -46,7 +46,7 @@ export default async function ReviewPage({ params }: PageProps<"/crm/performance
         <StatusBadge status={r.status} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="Self-assessment" />
           <CardBody>
@@ -80,7 +80,7 @@ export default async function ReviewPage({ params }: PageProps<"/crm/performance
               </div>
             ) : managerView && r.cycleOpen ? (
               <>
-                {r.status === "self_assessment" && <p className="mb-4 text-[0.8125rem] text-c-warning">The self-assessment isn&apos;t in yet. You can still complete the review if needed.</p>}
+                {r.status === "self_assessment" && <p className="mb-4 text-ui text-c-warning">The self-assessment isn&apos;t in yet. You can still complete the review if needed.</p>}
                 <ManagerReviewForm id={r.id} />
               </>
             ) : (
@@ -93,7 +93,7 @@ export default async function ReviewPage({ params }: PageProps<"/crm/performance
       <Card className="mt-4">
         <CardHeader title="Goals" action={r.isSelf || managerView ? <GoalDialog employeeId={r.employeeId} /> : undefined} />
         {goals.length ? (
-          <ul className="divide-y divide-c-border">
+          <ul className="divide-y divide-c-divider">
             {goals.map((g) => (
               <li key={g.id} className="space-y-2 px-5 py-3">
                 <div className="flex items-start justify-between gap-3">

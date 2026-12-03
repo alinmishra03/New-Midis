@@ -57,8 +57,8 @@ export default async function AuditPage({ searchParams }: PageProps<"/crm/settin
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td className="tabular text-xs whitespace-nowrap text-c-muted">{formatDateTime(r.createdAt, company.timezone)}</td>
-                    <td className="text-[0.8125rem]">{r.actorEmail ?? <span className="text-c-subtle">System / unknown</span>}</td>
-                    <td className="text-[0.8125rem]">{r.summary}</td>
+                    <td className="text-ui">{r.actorEmail ?? <span className="text-c-subtle">System / unknown</span>}</td>
+                    <td className="text-ui">{r.summary}</td>
                     <td className="hidden font-mono text-xs text-c-subtle lg:table-cell">{r.action}</td>
                     <td className="hidden font-mono text-xs text-c-subtle xl:table-cell">{r.ipAddress ?? "—"}</td>
                   </tr>

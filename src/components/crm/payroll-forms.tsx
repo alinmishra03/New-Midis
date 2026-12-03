@@ -43,7 +43,7 @@ export function StructureDialog({ employeeId, employeeName, today }: { employeeI
       {(close) => (
         <ActionForm action={addStructureAction} onSuccess={close} className="space-y-4">
           <input type="hidden" name="employeeId" value={employeeId} />
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <TextField label="Effective from" name="effectiveFrom" type="date" defaultValue={today} required />
             <TextField label="Basic (monthly)" name="basic" inputMode="decimal" required placeholder="30000" />
             <TextField label="HRA (monthly)" name="hra" inputMode="decimal" placeholder="12000" />

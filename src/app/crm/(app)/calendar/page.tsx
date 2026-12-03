@@ -111,25 +111,66 @@ async function MonthView({ from, to, today }: { from: string; to: string; today:
             return (
               <div key={d} className={cn("min-h-20 bg-c-surface p-1 sm:min-h-28 sm:p-1.5", d === today && "bg-c-accent-soft/40")}>
                 <span className={cn("tabular inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold", d === today && "bg-c-accent text-c-on-accent")}>{Number(d.slice(8))}</span>
-                <ul className="mt-0.5 space-y-0.5">
+                {/* Phones: a cell is ~40px wide, too narrow for a title, so it shows one coloured mark per event and the
+                    full titles are listed under the grid ("This month"). The marks are hidden from screen readers there. */}
+                {list.length > 0 && (
+                  <p aria-hidden className="mt-1 flex flex-wrap items-center gap-0.5 sm:hidden">
+                    {list.slice(0, 3).map((e) => (
+                      <span key={e.id} className={cn("h-1.5 w-2.5 rounded-full ring-1 ring-current ring-inset", KIND[e.kind].cls)} />
+                    ))}
+                    {list.length > 3 && <span className="text-2xs leading-none text-c-muted">+{list.length - 3}</span>}
+                  </p>
+                )}
+                <ul className="mt-0.5 hidden space-y-0.5 sm:block">
                   {list.slice(0, 3).map((e) => (
-                    <li key={e.id} title={`${e.time ? `${e.time} ` : ""}${e.title}`} className={cn("truncate rounded px-1 py-0.5 text-[0.625rem] leading-tight sm:text-[0.6875rem]", KIND[e.kind].cls)}>
+                    <li key={e.id} title={`${e.time ? `${e.time} ` : ""}${e.title}`} className={cn("truncate rounded px-1 py-0.5 text-2xs leading-tight", KIND[e.kind].cls)}>
                       {e.time && <span className="tabular font-semibold">{e.time} </span>}
                       {e.title}
                     </li>
                   ))}
-                  {list.length > 3 && <li className="px-1 text-[0.625rem] text-c-subtle">+{list.length - 3} more</li>}
+                  {list.length > 3 && <li className="px-1 text-2xs text-c-muted">+{list.length - 3} more</li>}
                 </ul>
               </div>
             );
           })}
         </div>
+        {/* Phones only: every event this month with its full title, grouped by day. */}
+        <section aria-labelledby="cal-agenda" className="border-t border-c-divider sm:hidden">
+          <h3 id="cal-agenda" className="px-4 pt-3 text-xs font-medium text-c-muted">
+            This month
+          </h3>
+          {days.some((d) => on(d).length) ? (
+            <ol className="divide-y divide-c-divider">
+              {days
+                .filter((d) => on(d).length)
+                .map((d) => (
+                  <li key={d} className="flex gap-3 px-4 py-2.5">
+                    <span className={cn("tabular w-12 shrink-0 pt-0.5 text-xs font-semibold", d === today ? "text-c-accent-text" : "text-c-fg")}>
+                      {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][isoWeekday(d) - 1]} {Number(d.slice(8))}
+                      {d === today && <span className="sr-only"> (today)</span>}
+                    </span>
+                    <ul className="min-w-0 flex-1 space-y-1">
+                      {on(d).map((e) => (
+                        <li key={e.id} className={cn("rounded px-1.5 py-1 text-xs leading-snug wrap-break-word", KIND[e.kind].cls)}>
+                          {e.time && <span className="tabular font-semibold">{e.time} </span>}
+                          {e.title}
+                          <span className="sr-only"> ({KIND[e.kind].label})</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+            </ol>
+          ) : (
+            <p className="px-4 pt-1 pb-3 text-xs text-c-muted">No events this month.</p>
+          )}
+        </section>
       </Card>
 
       <Card>
         <CardHeader title="Upcoming meetings" description="Next 30 days" />
         {upcoming.length ? (
-          <ul className="divide-y divide-c-border">
+          <ul className="divide-y divide-c-divider">
             {upcoming.map((m) => (
               <li key={m.id} className="space-y-1 px-5 py-3 text-sm">
                 <div className="flex items-start justify-between gap-2">
@@ -187,14 +228,18 @@ async function HolidaysTab({ today }: { today: string }) {
           </THead>
           <TBody>
             {rows.map((h) => (
-              <tr key={h.id} className={h.date < today ? "opacity-60" : undefined}>
-                <td className="tabular whitespace-nowrap">{formatDate(h.date)}</td>
+              // Past holidays are quieter (muted text, neutral badge) but keep readable contrast, rather than being faded out.
+              <tr key={h.id} className={h.date < today ? "text-c-muted" : undefined}>
+                <td className="tabular whitespace-nowrap">
+                  {formatDate(h.date)}
+                  {h.date < today && <span className="block text-xs text-c-muted">Past</span>}
+                </td>
                 <td>
                   {h.name}
                   {h.description && <span className="block text-xs text-c-muted">{h.description}</span>}
                 </td>
                 <td>
-                  <Badge tone={h.type === "public" ? "accent" : "neutral"}>{h.type === "public" ? "Public" : "Optional"}</Badge>
+                  <Badge tone={h.type === "public" && h.date >= today ? "accent" : "neutral"}>{h.type === "public" ? "Public" : "Optional"}</Badge>
                 </td>
                 {manage && <td className="text-right"><ConfirmAction action={deleteHolidayAction} fields={{ id: h.id }} label="" ariaLabel={`Remove ${h.name}`} icon={<Trash2 />} variant="ghost" size="icon" confirmVariant="danger" title={`Remove ${h.name}?`} confirmLabel="Remove" /></td>}
               </tr>

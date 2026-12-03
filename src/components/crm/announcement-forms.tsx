@@ -26,7 +26,7 @@ export function AnnouncementDialog({ values = {}, categories, departments }: { v
         <ActionForm action={saveAnnouncementAction} onSuccess={close} className="space-y-4">
           {editing && <input type="hidden" name="id" value={values.id} />}
           <TextField label="Title" name="title" defaultValue={values.title} required />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SelectField label="Category" name="category" options={categories} value={category} onChange={(e) => setCategory(e.target.value)} />
             <SelectField label="Audience" name="departmentId" options={departments} placeholder="Everyone" defaultValue={values.departmentId ?? ""} required={category === "department"} hint={category === "department" ? "Department announcements need a department." : "Leave as Everyone, or limit to one department."} />
           </div>

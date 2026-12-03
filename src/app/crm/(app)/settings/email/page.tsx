@@ -19,8 +19,8 @@ export default async function EmailSettingsPage() {
   const status = emailStatus();
   const row = (label: string, value: React.ReactNode) => (
     <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-c-border py-2.5 last:border-0">
-      <dt className="text-[0.8125rem] text-c-muted">{label}</dt>
-      <dd className="text-sm">{value}</dd>
+      <dt className="text-ui text-c-muted">{label}</dt>
+      <dd className="min-w-0 max-w-full text-sm wrap-anywhere">{value}</dd>
     </div>
   );
 
@@ -28,7 +28,7 @@ export default async function EmailSettingsPage() {
     <>
       <PageHeader title="Settings" description="Company-wide configuration. Every change is recorded in the audit log." />
       <SettingsNav active="email" perms={{ settings: can(viewer, "settings.manage"), users: can(viewer, "users.invite"), roles: can(viewer, "roles.manage"), audit: can(viewer, "audit.view"), email: true }} />
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader title="Outgoing email" description="Sent through Resend from the verified midis.in domain. Settings live in Vercel environment variables." />
           <CardBody>
@@ -40,19 +40,19 @@ export default async function EmailSettingsPage() {
               {row("Reply-to (EMAIL_REPLY_TO)", status.replyTo?.toLowerCase() === EXPECTED_REPLY_TO ? EXPECTED_REPLY_TO : <Badge tone="danger">{status.replyTo ? "Not the expected address" : "Missing"}</Badge>)}
             </dl>
             {status.problems.length > 0 && (
-              <ul className="mt-3 list-disc space-y-1 pl-5 text-[0.8125rem] text-c-danger">
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-ui text-c-danger">
                 {status.problems.map((p) => (
                   <li key={p}>{p}</li>
                 ))}
               </ul>
             )}
-            <p className="mt-4 text-[0.8125rem] text-c-muted">{status.deliveryPolicy}</p>
+            <p className="mt-4 text-ui text-c-muted">{status.deliveryPolicy}</p>
           </CardBody>
         </Card>
         <Card>
           <CardHeader title="Send a test email" description="Goes only to the reply-to mailbox above. You can't choose another recipient." />
           <CardBody>
-            <p className="mb-4 text-[0.8125rem] text-c-muted">
+            <p className="mb-4 text-ui text-c-muted">
               Emails sent by the portal: account invitations, password reset links (from HR and from &ldquo;Forgot password&rdquo;), password-changed confirmations, and leave and work-from-home requests (to approvers) and decisions (to the employee). Other in-app notifications are not emailed.
             </p>
             <TestEmailButton disabled={!status.configured} />

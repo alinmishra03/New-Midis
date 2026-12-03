@@ -14,7 +14,7 @@ import { buttonClass } from "./ui";
  */
 export function SheetPreviewError({ fileName, onRetry, detail }: { fileName: string; onRetry?: () => void; detail?: string }) {
   return (
-    <div role="alert" className="flex flex-wrap items-start gap-3 rounded-lg border border-c-border bg-c-surface-2 px-4 py-3 text-[0.8125rem]">
+    <div role="alert" className="flex flex-wrap items-start gap-3 rounded-lg border border-c-border bg-c-surface-2 px-4 py-3 text-ui">
       <TriangleAlert className="mt-0.5 size-4 shrink-0 text-c-warning" aria-hidden />
       <div className="min-w-0 flex-1 space-y-1">
         <p className="font-medium text-c-fg">The preview of “{fileName}” can&apos;t be shown</p>

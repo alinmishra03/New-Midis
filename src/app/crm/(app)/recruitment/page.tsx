@@ -87,7 +87,7 @@ async function Onboarding() {
       {notStarted.length > 0 && (
         <Card>
           <CardHeader title="Recent joiners without a checklist" />
-          <ul className="divide-y divide-c-border">
+          <ul className="divide-y divide-c-divider">
             {notStarted.map((n) => (
               <li key={n.id} className="flex items-center justify-between gap-3 px-5 py-3">
                 <PersonCell name={`${n.firstName} ${n.lastName}`} href={`/crm/employees/${n.id}`} />
@@ -100,7 +100,7 @@ async function Onboarding() {
       <Card>
         <CardHeader title="Onboarding in progress" />
         {rows.length ? (
-          <ul className="divide-y divide-c-border">
+          <ul className="divide-y divide-c-divider">
             {rows.map((r) => (
               <li key={r.employeeId}>
                 <Link href={`/crm/recruitment/onboarding/${r.employeeId}`} className="flex flex-col gap-2 px-5 py-3 hover:bg-c-surface-2 sm:flex-row sm:items-center">

@@ -75,7 +75,7 @@ export function CheckInCard({ state }: { state: CheckInState }) {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[0.8125rem] text-c-muted">Worked today</p>
+          <p className="text-ui text-c-muted">Worked today</p>
           <p className="tabular mt-0.5 text-3xl font-semibold tracking-tight">{fmt(live)}</p>
         </div>
         <Badge tone={status.tone} dot>
@@ -83,7 +83,7 @@ export function CheckInCard({ state }: { state: CheckInState }) {
         </Badge>
       </div>
 
-      <dl className="mt-4 grid grid-cols-3 gap-3 rounded-lg bg-c-surface-2 p-3 text-[0.8125rem]">
+      <dl className="mt-4 grid grid-cols-3 gap-3 rounded-lg bg-c-surface-2 p-3 text-ui">
         <div>
           <dt className="text-c-subtle">Check-in</dt>
           <dd className="tabular font-medium">{state.checkInAt ? time(state.checkInAt, state.timezone) : "—"}</dd>

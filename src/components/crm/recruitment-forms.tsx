@@ -34,7 +34,7 @@ export function JobDialog({ values = {}, departments, people }: { values?: JobVa
         <ActionForm action={saveJobAction} onSuccess={close} className="space-y-4">
           {editing && <input type="hidden" name="id" value={values.id} />}
           <TextField label="Job title" name="title" defaultValue={values.title} required />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SelectField label="Department" name="departmentId" options={departments} placeholder="None" defaultValue={values.departmentId ?? ""} />
             <SelectField label="Hiring manager" name="hiringManagerId" options={people} placeholder="None" defaultValue={values.hiringManagerId ?? ""} />
             <SelectField label="Type" name="employmentType" defaultValue={values.employmentType ?? "full_time"} options={[{ value: "full_time", label: "Full-time" }, { value: "part_time", label: "Part-time" }, { value: "contract", label: "Contract" }, { value: "intern", label: "Intern" }]} />
@@ -65,14 +65,14 @@ export function CandidateDialog({ jobId }: { jobId: string }) {
       {(close) => (
         <ActionForm action={addCandidateAction} onSuccess={close} className="space-y-4">
           <input type="hidden" name="jobId" value={jobId} />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Full name" name="fullName" required />
             <TextField label="Email" name="email" type="email" required />
             <TextField label="Phone" name="phone" type="tel" />
             <TextField label="Source" name="source" placeholder="LinkedIn, referral…" />
           </div>
           <div>
-            <label htmlFor="resume" className="mb-1.5 block text-[0.8125rem] font-medium">
+            <label htmlFor="resume" className="mb-1.5 block text-ui font-medium">
               Resume <span className="font-normal text-c-muted">(PDF or Word)</span>
             </label>
             <input id="resume" type="file" name="resume" data-upload="resume" accept=".pdf,.docx,application/pdf" className={inputClass} />
@@ -181,7 +181,7 @@ export function FeedbackForm({ id }: { id: string }) {
   return (
     <ActionForm action={interviewFeedbackAction} className="space-y-4">
       <input type="hidden" name="id" value={id} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <SelectField label="Rating" name="rating" required placeholder="Choose…" options={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n} / 5` }))} />
         <SelectField label="Recommendation" name="recommendation" options={[{ value: "strong_hire", label: "Strong hire" }, { value: "hire", label: "Hire" }, { value: "hold", label: "Hold" }, { value: "no_hire", label: "No hire" }]} />
       </div>

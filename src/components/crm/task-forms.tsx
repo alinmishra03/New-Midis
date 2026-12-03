@@ -74,7 +74,7 @@ export function TaskDialog({
           {editing && <input type="hidden" name="id" value={values.id} />}
           <TextField label="Title" name="title" defaultValue={values.title} required autoFocus />
           <TextAreaField label="Description" name="description" defaultValue={values.description ?? ""} rows={4} />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {fixedProject ? (
               <input type="hidden" name="projectId" value={fixedProject} />
             ) : (
@@ -125,7 +125,7 @@ export function TaskProgressForm({ id, status, progress, compact }: { id: string
         <>
           <SelectField label="Status" name="status" options={STATUSES} value={s} onChange={(e) => { setS(e.target.value); if (e.target.value === "completed") setP(100); }} />
           <div>
-            <label htmlFor={`progress-${id}`} className="mb-1.5 flex justify-between text-[0.8125rem] font-medium">
+            <label htmlFor={`progress-${id}`} className="mb-1.5 flex justify-between text-ui font-medium">
               Progress <span className="tabular text-c-muted">{p}%</span>
             </label>
             <input id={`progress-${id}`} type="range" name="progress" min={0} max={100} step={5} value={p} onChange={(e) => setP(Number(e.target.value))} className="w-full accent-[var(--c-accent)]" disabled={s === "completed"} />
@@ -180,12 +180,12 @@ export function ProjectDialog({ values = {}, people, departments }: { values?: P
       {(close) => (
         <ActionForm action={editing ? updateProjectAction : createProjectAction} onSuccess={close} className="space-y-4">
           {editing && <input type="hidden" name="id" value={values.id} />}
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <TextField label="Name" name="name" defaultValue={values.name} required className="sm:col-span-2" />
             <TextField label="Code" name="code" defaultValue={values.code} required placeholder="WEB-2027" />
           </div>
           <TextAreaField label="Description" name="description" defaultValue={values.description ?? ""} rows={3} />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SelectField label="Status" name="status" defaultValue={values.status ?? "planning"} options={[{ value: "planning", label: "Planning" }, { value: "active", label: "Active" }, { value: "on_hold", label: "On hold" }, { value: "completed", label: "Completed" }, { value: "archived", label: "Archived" }]} />
             <SelectField label="Owner" name="ownerId" options={people} placeholder="Me" defaultValue={values.ownerId ?? ""} />
             <TextField label="Start date" name="startDate" type="date" defaultValue={values.startDate ?? ""} />
@@ -194,8 +194,8 @@ export function ProjectDialog({ values = {}, people, departments }: { values?: P
           </div>
           {!editing && (
             <fieldset>
-              <legend className="mb-1.5 text-[0.8125rem] font-medium">Members</legend>
-              <div className="grid max-h-48 gap-1.5 overflow-y-auto rounded-lg border border-c-border p-3 sm:grid-cols-2">
+              <legend className="mb-1.5 text-ui font-medium">Members</legend>
+              <div className="grid grid-cols-1 max-h-48 gap-1.5 overflow-y-auto rounded-lg border border-c-border p-3 sm:grid-cols-2">
                 {people.map((p) => (
                   <label key={p.value} className="flex items-center gap-2 text-sm">
                     <input type="checkbox" name="members[]" value={p.value} className="size-4 accent-[var(--c-accent)]" />

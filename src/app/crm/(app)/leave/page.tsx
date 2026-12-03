@@ -69,12 +69,12 @@ async function MyLeave({ balances }: { balances: Awaited<ReturnType<typeof getBa
   const requests = await myLeaveRequests(viewer.employee.id);
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {balances.map((b) => {
           const total = b.allocated + b.carriedForward + b.adjustment;
           return (
             <Card key={b.leaveTypeId} className="p-4">
-              <p className="flex items-center gap-2 text-[0.8125rem] font-medium text-c-muted">
+              <p className="flex items-center gap-2 text-ui font-medium text-c-muted">
                 <span aria-hidden className="size-2 rounded-full" style={{ background: b.color }} /> {b.name}
               </p>
               <p className="tabular mt-2 text-2xl leading-none font-semibold tracking-[-0.02em]">{b.unlimited ? "—" : b.available}</p>
@@ -172,7 +172,7 @@ async function Approvals() {
                     <Dates r={r} />
                   </td>
                   <td className="tabular">{Number(r.days)}</td>
-                  <td className="hidden max-w-xs text-[0.8125rem] text-c-muted lg:table-cell">
+                  <td className="hidden max-w-xs text-ui text-c-muted lg:table-cell">
                     {r.reason}
                     {r.documentFileId && (
                       <a href={`/crm/api/files/${r.documentFileId}`} target="_blank" rel="noreferrer" className="mt-1 flex items-center gap-1 text-xs font-medium text-c-accent-text hover:underline">
@@ -243,7 +243,7 @@ async function LeaveCalendarTab({ month, today }: { month: string; today: string
   const to = endOfMonth(from);
   const scope = await calendarScope(viewer);
   const [entries, holidays, schedule] = await Promise.all([leaveCalendar(scope.ids, from, to), getHolidaysBetween(from, to), getDefaultSchedule()]);
-  const away = "#8a8c90";
+  const away = "var(--c-subtle)"; // follows the theme; leave-type colours themselves come from settings
   return (
     <Card>
       <CardHeader title="Who's away" description={scope.showType ? "Approved and pending leave" : "Your department's approved and pending leave. Leave types are private."} />

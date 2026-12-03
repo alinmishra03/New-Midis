@@ -183,7 +183,7 @@ export default async function DashboardPage() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <ListCard title="Pending leave requests" action={<ViewAll href="/crm/leave" />}>
             {personal.pendingLeave.length ? (
-              <ul className="divide-y divide-c-border">
+              <ul className="divide-y divide-c-divider">
                 {personal.pendingLeave.map((l) => (
                   <li key={l.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
                     <span className="min-w-0">
@@ -268,7 +268,7 @@ async function CompanySection({ admin }: { admin: boolean }) {
             <CardBody>
               {overview.payroll ? (
                 <div>
-                  <p className="text-[0.8125rem] text-c-muted">{overview.payroll.label}</p>
+                  <p className="text-ui text-c-muted">{overview.payroll.label}</p>
                   <p className="tabular mt-1 text-2xl leading-none font-semibold tracking-[-0.02em]">{inr.format(overview.payroll.net)}</p>
                   <p className="mt-1 flex items-center gap-2 text-xs text-c-muted">
                     <StatusBadge status={overview.payroll.status} /> {overview.payroll.employees} payslips

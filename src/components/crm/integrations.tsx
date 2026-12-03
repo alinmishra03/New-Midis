@@ -9,7 +9,7 @@ export function CsvUploadForm({ tab, label, hasFile }: { tab: string; label: str
   return (
     <ActionForm action={uploadCsvAction} resetOnSuccess className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="tab" value={tab} />
-      <label className="min-w-56 flex-1 text-[0.8125rem] font-medium">
+      <label className="min-w-0 flex-1 basis-56 text-ui font-medium">
         <span className="mb-1.5 block">{hasFile ? `Replace the ${label} CSV` : `${label} CSV`}</span>
         <input type="file" name="file" accept=".csv,text/csv" required className={inputClass} />
       </label>

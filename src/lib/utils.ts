@@ -1,5 +1,9 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+// The portal's named text sizes (globals.css `--text-ui`, `--text-md`, `--text-2xs`) must be known here as
+// font sizes; otherwise tailwind-merge reads `text-ui` as a colour and drops it next to `text-c-muted`.
+const twMerge = extendTailwindMerge({ extend: { theme: { text: ["ui", "md", "2xs"] } } });
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

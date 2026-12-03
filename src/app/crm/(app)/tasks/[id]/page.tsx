@@ -50,7 +50,7 @@ export default async function TaskPage({ params }: PageProps<"/crm/tasks/[id]">)
         )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <Card>
             <CardHeader title="Description" />
@@ -70,7 +70,7 @@ export default async function TaskPage({ params }: PageProps<"/crm/tasks/[id]">)
                 <div key={c.id} className="flex gap-3">
                   <Avatar name={c.firstName ? `${c.firstName} ${c.lastName}` : "Former employee"} photoFileId={c.photoFileId} size={30} />
                   <div className="min-w-0">
-                    <p className="text-[0.8125rem]">
+                    <p className="text-ui">
                       <span className="font-medium">{c.firstName ? `${c.firstName} ${c.lastName}` : "Former employee"}</span> <span className="text-xs text-c-subtle">{formatRelative(c.createdAt)}</span>
                     </p>
                     <p className="mt-0.5 text-sm whitespace-pre-wrap text-c-muted">{c.body}</p>
@@ -88,7 +88,7 @@ export default async function TaskPage({ params }: PageProps<"/crm/tasks/[id]">)
                   <Paperclip className="size-4 text-c-subtle" />
                   <span className="min-w-0 flex-1 truncate">{a.fileName}</span>
                   <span className="text-xs text-c-subtle">{kb(a.sizeBytes)}</span>
-                  <a href={`/crm/api/files/${a.fileId}?download=1`} className="flex items-center gap-1 text-[0.8125rem] font-medium text-c-accent-text hover:underline">
+                  <a href={`/crm/api/files/${a.fileId}?download=1`} className="flex items-center gap-1 text-ui font-medium text-c-accent-text hover:underline">
                     <Download className="size-3.5" /> Download
                   </a>
                 </div>

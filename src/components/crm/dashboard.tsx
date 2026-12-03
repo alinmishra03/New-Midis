@@ -12,7 +12,7 @@ type Team = NonNullable<Awaited<ReturnType<typeof teamOverview>>>;
 
 export function ViewAll({ href, children = "View all" }: { href: string; children?: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-c-accent-text hover:underline">
+    <Link href={href} className="inline-flex items-center gap-1 rounded-md text-ui font-medium text-c-accent-text underline-offset-4 hover:underline">
       {children} <ArrowRight className="size-3.5" />
     </Link>
   );
@@ -39,7 +39,7 @@ export function DashboardSection({ id, title, description, children }: { id: str
           <h2 id={id} className="text-base font-semibold tracking-[-0.01em] text-c-fg">
             {title}
           </h2>
-          {description && <p className="mt-0.5 text-[0.8125rem] text-c-muted">{description}</p>}
+          {description && <p className="mt-0.5 text-ui text-c-muted">{description}</p>}
         </div>
         <span aria-hidden className="mb-2 h-px flex-1 bg-c-border" />
       </div>
@@ -62,8 +62,9 @@ export function MiniStat({ label, value, tone }: { label: string; value: ReactNo
   return (
     <div className="rounded-lg border border-c-border bg-c-surface-2 px-2 py-2.5 text-center">
       <p className="tabular text-lg leading-tight font-semibold text-c-fg">{value}</p>
-      <p className="mt-0.5 flex items-center justify-center gap-1 text-[0.6875rem] text-c-muted">
-        {tone && <span aria-hidden className={cn("size-1.5 rounded-full", MINI_TONE[tone])} />}
+      {/* Inline dot + balanced wrapping: a label that must wrap in a narrow tile ("Half days") breaks evenly and stays centred. */}
+      <p className="mt-1 text-2xs leading-tight text-balance text-c-muted">
+        {tone && <span aria-hidden className={cn("mr-1 inline-block size-1.5 rounded-full align-middle", MINI_TONE[tone])} />}
         {label}
       </p>
     </div>
@@ -103,7 +104,7 @@ export function WelcomeCard({ date, greeting, subtitle, role, actions }: { date:
       <div aria-hidden className="h-1 bg-c-accent" />
       <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-[0.8125rem] text-c-muted">
+          <p className="flex items-center gap-1.5 text-ui text-c-muted">
             <CalendarDays aria-hidden className="size-3.5" /> {date}
           </p>
           <h1 className="mt-1 text-xl font-semibold tracking-[-0.02em] wrap-break-word text-c-fg sm:text-2xl">{greeting}</h1>
@@ -136,7 +137,7 @@ export function LeaveBalances({ balances }: { balances: Personal["balances"] }) 
         const total = b.allocated + b.carriedForward + b.adjustment;
         return (
           <li key={b.leaveTypeId}>
-            <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[0.8125rem]">
+            <div className="mb-1.5 flex items-baseline justify-between gap-2 text-ui">
               <span className="flex min-w-0 items-center gap-2 wrap-anywhere">
                 <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: b.color }} />
                 {b.name}
@@ -157,7 +158,7 @@ export function LeaveBalances({ balances }: { balances: Personal["balances"] }) 
 export function TaskList({ tasks, empty = "No open tasks assigned to you." }: { tasks: Personal["myTasks"]; empty?: string }) {
   if (!tasks.length) return <EmptyState icon={<CircleCheck />} title="Nothing on your plate" description={empty} />;
   return (
-    <ul className="divide-y divide-c-border">
+    <ul className="divide-y divide-c-divider">
       {tasks.map((t) => (
         <li key={t.id}>
           <Link href={`/crm/tasks/${t.id}`} className="group flex items-center gap-3 px-5 py-3 transition-colors hover:bg-c-surface-2">
@@ -187,7 +188,7 @@ export function TaskList({ tasks, empty = "No open tasks assigned to you." }: { 
 export function MeetingList({ meetings, timezone }: { meetings: Personal["upcomingMeetings"]; timezone: string }) {
   if (!meetings.length) return <EmptyState icon={<CalendarDays />} title="No upcoming meetings" />;
   return (
-    <ul className="divide-y divide-c-border">
+    <ul className="divide-y divide-c-divider">
       {meetings.map((m) => (
         <li key={m.id} className="flex items-start gap-3 px-5 py-3">
           <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-c-info-soft text-c-info">
@@ -209,12 +210,12 @@ export function MeetingList({ meetings, timezone }: { meetings: Personal["upcomi
 export function HolidayList({ holidays }: { holidays: Personal["holidays"] }) {
   if (!holidays.length) return <EmptyState icon={<PartyPopper />} title="No holidays in the next 90 days" />;
   return (
-    <ul className="divide-y divide-c-border">
+    <ul className="divide-y divide-c-divider">
       {holidays.map((h) => (
         <li key={h.id} className="flex items-center justify-between gap-3 px-5 py-3">
           <span className="flex min-w-0 items-center gap-3">
-            <span className="flex w-10 shrink-0 flex-col items-center rounded-lg border border-c-border py-1 leading-none">
-              <span className="text-[0.625rem] text-c-subtle uppercase">{formatWeekday(h.date)}</span>
+            <span className="flex w-10 shrink-0 flex-col items-center rounded-lg border border-c-border bg-c-surface-2 py-1 leading-none">
+              <span className="text-2xs text-c-subtle uppercase">{formatWeekday(h.date)}</span>
               <span className="tabular mt-0.5 text-sm font-semibold">{Number(h.date.slice(8))}</span>
             </span>
             <span className="truncate text-sm">{h.name}</span>
@@ -232,7 +233,7 @@ export function HolidayList({ holidays }: { holidays: Personal["holidays"] }) {
 export function CelebrationList({ items }: { items: Awaited<ReturnType<typeof celebrations>> }) {
   if (!items.length) return <EmptyState icon={<Cake />} title="No birthdays or work anniversaries in the next 30 days" />;
   return (
-    <ul className="divide-y divide-c-border">
+    <ul className="divide-y divide-c-divider">
       {items.map((c) => (
         <li key={`${c.employeeId}-${c.kind}`} className="flex items-center gap-3 px-5 py-2.5">
           <Avatar name={c.name} photoFileId={c.photoFileId} size={30} />
@@ -253,17 +254,17 @@ export function CelebrationList({ items }: { items: Awaited<ReturnType<typeof ce
 export function AnnouncementList({ items }: { items: Awaited<ReturnType<typeof recentAnnouncements>> }) {
   if (!items.length) return <EmptyState icon={<Megaphone />} title="No announcements yet" />;
   return (
-    <ul className="divide-y divide-c-border">
+    <ul className="divide-y divide-c-divider">
       {items.map((a) => (
         <li key={a.id}>
-          <Link href={`/crm/announcements/${a.id}`} className="block px-5 py-3 hover:bg-c-surface-2">
+          <Link href={`/crm/announcements/${a.id}`} className="block px-5 py-3 transition-colors hover:bg-c-surface-2">
             <span className="flex items-center gap-2">
               {a.isImportant && <Badge tone="danger">Important</Badge>}
               <Badge>{humanize(a.category)}</Badge>
               <span className="text-xs text-c-subtle">{a.publishedAt ? formatRelative(a.publishedAt) : ""}</span>
             </span>
             <span className="mt-1.5 block text-sm font-medium wrap-break-word">{a.title}</span>
-            <span className="mt-0.5 line-clamp-2 block text-[0.8125rem] text-c-muted">{a.body}</span>
+            <span className="mt-0.5 line-clamp-2 block text-ui text-c-muted">{a.body}</span>
           </Link>
         </li>
       ))}
@@ -277,7 +278,7 @@ export function ActivityList({ items }: { items: { id: number; summary: string; 
     // A thin timeline line joins the entries, in their existing order (newest first).
     <ul className="px-5 py-4">
       {items.map((a, i) => (
-        <li key={a.id} className="relative flex gap-3 pb-4 text-[0.8125rem] last:pb-0">
+        <li key={a.id} className="relative flex gap-3 pb-4 text-ui last:pb-0">
           {i < items.length - 1 && <span aria-hidden className="absolute top-3.5 bottom-0 left-[3px] w-px bg-c-border" />}
           <span aria-hidden className="relative mt-1.5 size-[7px] shrink-0 rounded-full border border-c-border-strong bg-c-surface" />
           <span className="min-w-0 wrap-anywhere">
@@ -306,12 +307,12 @@ const ROSTER_STATE: Record<string, { label: string; tone: "success" | "info" | "
 export function TeamRoster({ roster }: { roster: Team["roster"] }) {
   if (!roster.length) return <EmptyState icon={<Users />} title="No one reports to you yet" description="Team members appear here once HR sets you as their reporting manager." />;
   return (
-    <ul className="divide-y divide-c-border">
+    <ul className="divide-y divide-c-divider">
       {roster.map((m) => {
         const s = ROSTER_STATE[m.state]!;
         return (
           <li key={m.id}>
-            <Link href={`/crm/employees/${m.id}`} className="flex items-center gap-3 px-5 py-2.5 hover:bg-c-surface-2">
+            <Link href={`/crm/employees/${m.id}`} className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-c-surface-2">
               <Avatar name={m.name} photoFileId={m.photoFileId} size={30} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{m.name}</span>
@@ -337,7 +338,7 @@ export function TeamTasks({ tasks }: { tasks: Team["tasks"] }) {
   if (!total) return <EmptyState icon={<CircleCheck />} title="No tasks assigned to your team yet" />;
   return (
     <div className="p-5">
-      <p className="mb-3 text-[0.8125rem] text-c-muted">
+      <p className="mb-3 text-ui text-c-muted">
         <span className="tabular font-semibold text-c-fg">{Math.round(((tasks[3]?.value ?? 0) / total) * 100)}%</span> of {total} team tasks completed
       </p>
       <SegmentedBar segments={tasks} label="Team tasks by status" />
@@ -349,10 +350,10 @@ export function PendingApprovals({ approvals }: { approvals: Team["approvals"] }
   const empty = !approvals.leave.length && !approvals.wfh.length && !approvals.corrections;
   if (empty) return <EmptyState icon={<CircleCheck />} title="No pending approvals" description="Leave, WFH and attendance corrections from your team will appear here." />;
   return (
-    <ul className="divide-y divide-c-border">
+    <ul className="divide-y divide-c-divider">
       {approvals.leave.map((l) => (
         <li key={l.id}>
-          <Link href="/crm/leave?tab=approvals" className="flex items-center gap-3 px-5 py-2.5 hover:bg-c-surface-2">
+          <Link href="/crm/leave?tab=approvals" className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-c-surface-2">
             <Avatar name={`${l.firstName} ${l.lastName}`} photoFileId={l.photoFileId} size={28} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">
@@ -369,7 +370,7 @@ export function PendingApprovals({ approvals }: { approvals: Team["approvals"] }
       ))}
       {approvals.wfh.map((w) => (
         <li key={w.id}>
-          <Link href="/crm/wfh?tab=approvals" className="flex items-center gap-3 px-5 py-2.5 hover:bg-c-surface-2">
+          <Link href="/crm/wfh?tab=approvals" className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-c-surface-2">
             <Avatar name={`${w.firstName} ${w.lastName}`} photoFileId={w.photoFileId} size={28} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">
@@ -386,7 +387,7 @@ export function PendingApprovals({ approvals }: { approvals: Team["approvals"] }
       ))}
       {approvals.corrections > 0 && (
         <li>
-          <Link href="/crm/attendance?tab=corrections" className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-c-surface-2">
+          <Link href="/crm/attendance?tab=corrections" className="flex items-center gap-3 px-5 py-3 text-sm transition-colors hover:bg-c-surface-2">
             <Timer className="size-4 text-c-subtle" />
             <span className="flex-1">
               {approvals.corrections} attendance correction{approvals.corrections === 1 ? "" : "s"} to review
@@ -403,10 +404,10 @@ export function ActionItems({ items }: { items: { key: string; label: string; co
   const open = items.filter((i) => i.count > 0);
   if (!open.length) return <EmptyState icon={<CircleCheck />} title="All clear" description="Nothing needs HR's attention right now." />;
   return (
-    <ul className="divide-y divide-c-border">
+    <ul className="divide-y divide-c-divider">
       {open.map((i) => (
         <li key={i.key}>
-          <Link href={i.href} className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-c-surface-2">
+          <Link href={i.href} className="flex items-center gap-3 px-5 py-3 text-sm transition-colors hover:bg-c-surface-2">
             <span className="tabular flex h-6 min-w-6 items-center justify-center rounded-full bg-c-accent-soft px-1.5 text-xs font-semibold text-c-accent-text">{i.count}</span>
             <span className="flex-1">{i.label}</span>
             <ArrowRight className="size-4 text-c-subtle" />

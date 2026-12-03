@@ -51,7 +51,7 @@ export default async function JobPage({ params }: PageProps<"/crm/recruitment/jo
       <Card>
         <CardHeader title={`Candidates (${candidates.length})`} />
         {candidates.length ? (
-          <ul className="divide-y divide-c-border">
+          <ul className="divide-y divide-c-divider">
             {candidates.map((c) => (
               <li key={c.id} className="space-y-3 px-5 py-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -91,7 +91,7 @@ export default async function JobPage({ params }: PageProps<"/crm/recruitment/jo
                 {c.interviews.length > 0 && (
                   <ul className="space-y-2 rounded-lg bg-c-surface-2 p-3">
                     {c.interviews.map((i) => (
-                      <li key={i.id} className="flex flex-col gap-1 text-[0.8125rem] sm:flex-row sm:items-center sm:justify-between">
+                      <li key={i.id} className="flex flex-col gap-1 text-ui sm:flex-row sm:items-center sm:justify-between">
                         <span>
                           <Link href={`/crm/recruitment/interviews/${i.id}`} className="font-medium hover:underline">
                             {formatDateTime(i.scheduledAt, company.timezone)}

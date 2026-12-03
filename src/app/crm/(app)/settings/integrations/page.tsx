@@ -39,7 +39,7 @@ function FileOutcome({ s, tz }: { s: FileSummary; tz: string }) {
     { label: "Rows not imported", value: s.notImported.length },
   ];
   return (
-    <div className="space-y-2 rounded-lg border border-c-border bg-c-surface-2 p-3 text-[0.8125rem]">
+    <div className="space-y-2 rounded-lg border border-c-border bg-c-surface-2 p-3 text-ui">
       <p className="font-medium">
         {isImport ? "Import result" : "Preview"} · {formatDateTime(s.at, tz)}
       </p>
@@ -100,17 +100,17 @@ export default async function IntegrationsPage() {
         <Card>
           <CardHeader title="CSV Import · Development team sheet" description="One-way into Tasks & Projects. The uploaded files are shown exactly as they are and never changed; nothing in the CRM is ever deleted." />
           <CardBody className="space-y-4">
-            <ol className="flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-c-muted">
+            <ol className="flex flex-wrap gap-x-4 gap-y-1 text-ui text-c-muted">
               {["Upload the three CSV files", "Look through the spreadsheets below", "Preview import", "Import"].map((step, i) => (
                 <li key={step}>
                   <span className="font-semibold text-c-fg tabular">{i + 1}.</span> {step}
                 </li>
               ))}
             </ol>
-            <p className="text-[0.8125rem] text-c-muted">
+            <p className="text-ui text-c-muted">
               In Google Sheets open each tab and choose <strong>File → Download → Comma-separated values (.csv)</strong> (Excel: Save As → CSV UTF-8). Uploading the same files again is safe: rows already imported are recognised and never duplicated. Up to {CSV_MAX_BYTES / 1024} KB per file.
             </p>
-            <div className="flex flex-wrap items-center gap-2 text-[0.8125rem]">
+            <div className="flex flex-wrap items-center gap-2 text-ui">
               {TAB_ORDER.map((t) => (
                 <a key={t} href={`#sheet-${t}`} className="inline-flex items-center gap-1.5 rounded-full border border-c-border px-2.5 py-1 hover:bg-c-hover">
                   {TAB_SPECS[t].name} {uploads.has(t) ? <Badge tone="success">Uploaded</Badge> : <Badge tone="warning">Missing</Badge>}
@@ -118,15 +118,15 @@ export default async function IntegrationsPage() {
               ))}
             </div>
             <PreviewImportButtons canPreview={allUploaded} previewRunId={previewCurrent ? latest!.id : null} />
-            {!allUploaded && <p className="text-[0.8125rem] text-c-muted">Upload all three files to preview.</p>}
-            {allUploaded && !previewCurrent && <p className="text-[0.8125rem] text-c-muted">Preview first: Import applies exactly what the latest preview reported for these files.</p>}
+            {!allUploaded && <p className="text-ui text-c-muted">Upload all three files to preview.</p>}
+            {allUploaded && !previewCurrent && <p className="text-ui text-c-muted">Preview first: Import applies exactly what the latest preview reported for these files.</p>}
 
             {k && shownRun && (
               <div className="space-y-3 border-t border-c-border pt-4">
                 <p className="text-sm font-semibold">
                   {shownRun.mode === "import" ? "Import result" : "Preview — nothing has been imported yet"} · {formatDateTime(shownRun.finishedAt ?? shownRun.startedAt, tz)}
                 </p>
-                <p className="text-[0.8125rem] text-c-muted">
+                <p className="text-ui text-c-muted">
                   The uploaded files hold <strong className="text-c-fg">{rowsInFiles} rows</strong> (shown below, unchanged). The CRM records below are what {shownRun.mode === "import" ? "this import created" : "an import would create"}; rows already in the CRM are recognised and not created again.
                 </p>
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -154,7 +154,7 @@ export default async function IntegrationsPage() {
               />
               <CardBody className="space-y-4">
                 <div className="flex flex-wrap items-end gap-3">
-                  <div className="min-w-72 flex-1">
+                  <div className="min-w-0 flex-1 basis-72">
                     <CsvUploadForm tab={sh.tab} label={spec.name} hasFile={!!u} />
                   </div>
                   {u && <RemoveUploadButton tab={sh.tab} />}
@@ -163,7 +163,7 @@ export default async function IntegrationsPage() {
                   <>
                     <section aria-labelledby={`uploaded-${sh.tab}`} className="space-y-3">
                       <SectionHeading id={`uploaded-${sh.tab}`} title="Uploaded File (As Uploaded)" description="Every row and column exactly as in the file, with its own headings. The CRM never changes the uploaded file." />
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-c-border bg-c-surface-2 px-3 py-2 text-[0.8125rem]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-c-border bg-c-surface-2 px-3 py-2 text-ui">
                         <FileText className="size-4 shrink-0 text-c-muted" aria-hidden />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium" title={u.fileName}>{u.fileName}</span>
@@ -200,7 +200,7 @@ export default async function IntegrationsPage() {
                       {sh.summary ? (
                         <FileOutcome s={sh.summary} tz={tz} />
                       ) : (
-                        <p className="text-[0.8125rem] text-c-muted">No preview or import has used this exact file yet. Run Preview import above to see what it would create.</p>
+                        <p className="text-ui text-c-muted">No preview or import has used this exact file yet. Run Preview import above to see what it would create.</p>
                       )}
                     </section>
                   </>

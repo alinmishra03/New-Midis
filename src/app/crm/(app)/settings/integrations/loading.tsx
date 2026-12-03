@@ -17,13 +17,13 @@ export default function IntegrationsLoading() {
         ))}
       </div>
       <div className="space-y-5">
-        <div className="space-y-3 rounded-xl border border-c-border bg-c-surface p-5">
+        <div className="space-y-3 rounded-xl border border-c-border bg-c-surface p-5 shadow-c">
           <div className="h-5 w-72 max-w-full rounded-md bg-c-border" />
           <div className="h-4 w-full rounded-md bg-c-border/70" />
           <div className="h-9 w-56 rounded-md bg-c-border/70" />
         </div>
         {[0, 1, 2].map((card) => (
-          <div key={card} className="rounded-xl border border-c-border bg-c-surface">
+          <div key={card} className="rounded-xl border border-c-border bg-c-surface shadow-c">
             <div className="space-y-2 border-b border-c-border px-5 py-4">
               <div className="h-5 w-48 rounded-md bg-c-border" />
               <div className="h-4 w-80 max-w-full rounded-md bg-c-border/70" />

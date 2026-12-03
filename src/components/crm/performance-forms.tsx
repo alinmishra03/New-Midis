@@ -13,7 +13,7 @@ function RatingField({ name, defaultValue }: { name: string; defaultValue?: numb
   const error = useFieldError(name);
   return (
     <fieldset>
-      <legend className="mb-1.5 text-[0.8125rem] font-medium">
+      <legend className="mb-1.5 text-ui font-medium">
         Rating <span className="text-c-danger">*</span>
       </legend>
       <div className="flex flex-wrap gap-1.5" role="radiogroup">

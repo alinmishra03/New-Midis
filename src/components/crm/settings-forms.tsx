@@ -35,7 +35,7 @@ export type CompanyValues = { name: string; legalName: string | null; timezone: 
 
 export function CompanyForm({ values }: { values: CompanyValues }) {
   return (
-    <ActionForm action={companyAction} className="grid gap-4 sm:grid-cols-2">
+    <ActionForm action={companyAction} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <TextField label="Company name" name="name" defaultValue={values.name} required />
       <TextField label="Legal name" name="legalName" defaultValue={values.legalName ?? ""} />
       <TextAreaField label="Address" name="address" defaultValue={values.address ?? ""} rows={2} className="sm:col-span-2" />
@@ -128,13 +128,13 @@ export function ScheduleDialog({ values }: { values?: ScheduleValues }) {
       {(close) => (
         <ActionForm action={scheduleAction} onSuccess={close} className="space-y-4">
           {values && <input type="hidden" name="id" value={values.id} />}
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <TextField label="Name" name="name" defaultValue={values?.name} required />
             <TextField label="Starts" name="startTime" type="time" defaultValue={values?.startTime ?? "09:30"} required />
             <TextField label="Ends" name="endTime" type="time" defaultValue={values?.endTime ?? "18:30"} required />
           </div>
           <fieldset>
-            <legend className="mb-1.5 text-[0.8125rem] font-medium">Working days</legend>
+            <legend className="mb-1.5 text-ui font-medium">Working days</legend>
             <div className="flex flex-wrap gap-3">
               {DAYS.map((d, i) => (
                 <label key={d} className="flex items-center gap-1.5 text-sm">
@@ -144,7 +144,7 @@ export function ScheduleDialog({ values }: { values?: ScheduleValues }) {
               ))}
             </div>
           </fieldset>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <TextField label="Late after (min grace)" name="lateGraceMinutes" type="number" min={0} defaultValue={values?.lateGraceMinutes ?? 15} />
             <TextField label="Early-leave grace (min)" name="earlyLeaveGraceMinutes" type="number" min={0} defaultValue={values?.earlyLeaveGraceMinutes ?? 15} />
             <TextField label="Break allowance (min)" name="breakAllowanceMinutes" type="number" min={0} defaultValue={values?.breakAllowanceMinutes ?? 60} />
@@ -179,13 +179,13 @@ export function LeaveTypeDialog({ values }: { values?: LeaveTypeValues }) {
       {(close) => (
         <ActionForm action={leaveTypeAction} onSuccess={close} className="space-y-4">
           {values && <input type="hidden" name="id" value={values.id} />}
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <TextField label="Code" name="code" defaultValue={values?.code} required />
             <TextField label="Name" name="name" defaultValue={values?.name} required className="sm:col-span-2" />
             <TextField label="Colour" name="color" type="color" defaultValue={values?.color ?? "#ef8716"} />
           </div>
           <TextField label="Description" name="description" defaultValue={values?.description ?? ""} />
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <TextField label="Days per year" name="annualQuota" defaultValue={values?.annualQuota ? String(Number(values.annualQuota)) : values ? "" : "12"} hint="Blank = unlimited" />
             <TextField label="Max carry forward" name="maxCarryForward" defaultValue={values ? String(Number(values.maxCarryForward)) : "0"} />
             <TextField label="Document after (days)" name="documentRequiredAfterDays" type="number" min={0} defaultValue={values?.documentRequiredAfterDays ?? ""} hint="Blank = never" />
@@ -227,7 +227,7 @@ export function PayrollPolicyForm({ values, canEdit }: { values: { lossOfPayEnab
 export function NotificationSettingsForm({ values }: { values: { meetingReminderMinutes: number; taskDueReminderDays: number; birthdayAnnouncements: boolean } }) {
   return (
     <ActionForm action={notificationSettingsAction} className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField label="Meeting reminder (minutes before)" name="meetingReminderMinutes" type="number" min={0} defaultValue={values.meetingReminderMinutes} />
         <TextField label="Task due reminder (days before)" name="taskDueReminderDays" type="number" min={0} defaultValue={values.taskDueReminderDays} />
       </div>
@@ -242,7 +242,7 @@ export function RolePermissionsForm({ roleId, locked, granted, catalogue }: { ro
   return (
     <ActionForm action={rolePermissionsAction} className="space-y-5">
       <input type="hidden" name="roleId" value={roleId} />
-      <fieldset disabled={locked} className="grid gap-5 md:grid-cols-2">
+      <fieldset disabled={locked} className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {modules.map((m) => (
           <div key={m}>
             <p className="mb-2 text-xs font-semibold tracking-wide text-c-subtle uppercase">{m}</p>
@@ -254,7 +254,7 @@ export function RolePermissionsForm({ roleId, locked, granted, catalogue }: { ro
                     <input type="checkbox" name="permissions" value={c.key} defaultChecked={granted.includes(c.key)} className="mt-0.5 size-4 accent-[var(--c-accent)]" />
                     <span>
                       {c.description}
-                      <span className="block font-mono text-[0.6875rem] text-c-subtle">{c.key}</span>
+                      <span className="block font-mono text-2xs text-c-subtle">{c.key}</span>
                     </span>
                   </label>
                 ))}
