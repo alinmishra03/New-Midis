@@ -40,7 +40,7 @@ export default async function ProjectPage({ params }: PageProps<"/crm/tasks/proj
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">{p.name}</h1>
+            <h1 className="text-xl font-semibold tracking-[-0.02em] wrap-break-word sm:text-2xl">{p.name}</h1>
             <StatusBadge status={p.status} />
           </div>
           <p className="mt-1 text-sm text-c-muted">{p.code}</p>
@@ -59,7 +59,7 @@ export default async function ProjectPage({ params }: PageProps<"/crm/tasks/proj
         </div>
       </div>
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Progress" description={`${count("completed")} of ${rows.length} tasks completed`} />
           <CardBody>

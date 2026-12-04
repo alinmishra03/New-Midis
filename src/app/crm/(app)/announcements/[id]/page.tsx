@@ -33,8 +33,8 @@ export default async function AnnouncementPage({ params }: PageProps<"/crm/annou
       </div>
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] break-words">{a.title}</h1>
-          <p className="mt-1 text-[0.8125rem] text-c-muted">
+          <h1 className="text-xl font-semibold tracking-[-0.02em] break-words sm:text-2xl">{a.title}</h1>
+          <p className="mt-1 text-ui text-c-muted">
             {a.publishedAt ? `Published ${formatDateTime(a.publishedAt, company.timezone)}` : "Draft"}
             {publisher && a.authorEmail && ` · by ${a.authorEmail}`}
           </p>
@@ -48,7 +48,7 @@ export default async function AnnouncementPage({ params }: PageProps<"/crm/annou
       </div>
       <Card>
         <CardBody>
-          <p className="text-[0.9375rem] leading-relaxed whitespace-pre-line">{a.body}</p>
+          <p className="text-md leading-relaxed whitespace-pre-line">{a.body}</p>
         </CardBody>
       </Card>
     </article>

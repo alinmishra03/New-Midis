@@ -55,11 +55,11 @@ export default async function SearchPage({ searchParams }: PageProps<"/crm/searc
           <EmptyState icon={<Search />} title="Nothing found" description="Try a different name, project code or keyword." />
         </Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {people.rows.length > 0 && (
             <Card>
               <CardHeader title="People" />
-              <ul className="divide-y divide-c-border">
+              <ul className="divide-y divide-c-divider">
                 {people.rows.slice(0, 10).map((p) => (
                   <li key={p.id} className="px-5 py-2.5">
                     <PersonCell name={`${p.firstName} ${p.lastName}`} sub={[p.designation, p.department].filter(Boolean).join(" · ")} photoFileId={p.photoFileId} href={`/crm/employees/${p.id}`} />
@@ -84,7 +84,7 @@ function Section({ title, icon, items }: { title: string; icon: React.ReactNode;
   return (
     <Card>
       <CardHeader title={title} />
-      <ul className="divide-y divide-c-border">
+      <ul className="divide-y divide-c-divider">
         {items.map((i) => (
           <li key={i.key}>
             {i.external ? (

@@ -8,7 +8,7 @@ import { can, requireViewer, scopeFor } from "@/crm/auth/dal";
 import { isIsoDate, yearMonthOr } from "@/crm/lib/params";
 import { db } from "@/crm/db";
 import { employees, leaveRequests, wfhRequests } from "@/crm/db/schema";
-import { addDays, daysBetweenInclusive, endOfMonth, formatDate, formatDateTime, formatMinutes, formatMonth, formatTime, isoWeekday, shiftLabel, startOfMonth, todayIn } from "@/crm/lib/time";
+import { addDays, daysBetweenInclusive, endOfMonth, formatDate, formatDateShort, formatDateTime, formatMinutes, formatMonth, formatTime, isoWeekday, shiftLabel, startOfMonth, todayIn } from "@/crm/lib/time";
 import { attendanceForDay, monthSummary, recordsBetween } from "@/crm/services/attendance";
 import { correctionConflict, listCorrections, mayReviewOwnCorrection } from "@/crm/services/attendance-corrections";
 import { getCompany, getHolidaysBetween, getScheduleForEmployee } from "@/crm/services/company";
@@ -100,6 +100,16 @@ async function MyAttendance({ month }: { month: string }) {
     accent: "bg-c-accent-soft text-c-accent-text",
     muted: "text-c-subtle",
   };
+  // Phones: a day cell is ~22px wide inside, so the status shows as a solid bar in the same colour (the legend names
+  // each one) and the label is kept for screen readers; holiday names are listed under the grid.
+  const toneBar: Record<string, string> = {
+    success: "bg-c-success",
+    warning: "bg-c-warning",
+    danger: "bg-c-danger",
+    info: "bg-c-info",
+    accent: "bg-c-accent",
+    muted: "bg-c-border-strong",
+  };
 
   return (
     <div className="space-y-6">
@@ -133,7 +143,7 @@ async function MyAttendance({ month }: { month: string }) {
           }
         />
         <CardBody className="p-3 sm:p-5">
-          <div className="grid grid-cols-7 gap-1 text-center text-[0.6875rem] font-medium text-c-subtle sm:gap-2">
+          <div className="grid grid-cols-7 gap-1 text-center text-2xs font-medium text-c-subtle sm:gap-2">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
               <div key={d} className="pb-1">
                 {d}
@@ -147,20 +157,27 @@ async function MyAttendance({ month }: { month: string }) {
               return (
                 <div
                   key={d}
+                  title={c.label ? `${formatDate(d)}: ${c.label}` : undefined}
                   className={cn(
                     "flex min-h-14 flex-col rounded-lg border border-c-border p-1.5 text-left transition-colors sm:min-h-20 sm:p-2",
                     c.label === "Off" && "bg-c-surface-2",
                     d === today && "border-c-accent ring-2 ring-c-accent/25",
-                    d > today && "opacity-60",
+                    // Days still to come: a dashed edge and quieter date, at full contrast (no fading).
+                    d > today && "border-dashed",
                   )}
                 >
-                  <span className={cn("tabular text-xs font-semibold", d === today ? "text-c-accent-text" : "text-c-fg")}>
+                  <span className={cn("tabular text-xs font-semibold", d === today ? "text-c-accent-text" : d > today ? "text-c-muted" : "text-c-fg")}>
                     {Number(d.slice(8))}
                     {d === today && <span className="sr-only"> (today)</span>}
                   </span>
-                  {c.label && <span className={cn("mt-auto truncate rounded px-1 py-0.5 text-[0.625rem] leading-tight font-medium sm:text-[0.6875rem]", toneCls[c.tone])}>{c.label}</span>}
+                  {c.label && c.label !== "Off" && (
+                    <span aria-hidden className={cn("mt-auto h-1.5 w-full rounded-full sm:hidden", toneBar[c.tone])} />
+                  )}
+                  {c.label && (
+                    <span className={cn("mt-auto truncate rounded px-1 py-0.5 text-2xs leading-tight font-medium max-sm:sr-only", toneCls[c.tone])}>{c.label}</span>
+                  )}
                   {"r" in c && c.r && (
-                    <span className="tabular mt-0.5 hidden truncate text-[0.625rem] text-c-muted sm:block">
+                    <span className="tabular mt-0.5 hidden truncate text-2xs text-c-muted sm:block">
                       {formatTime(c.r.checkInAt, tz)}–{c.r.checkOutAt ? formatTime(c.r.checkOutAt, tz) : "…"}
                       {c.r.checkOutSource === "auto" && " · auto"}
                       {c.remote && " · remote"}
@@ -170,6 +187,17 @@ async function MyAttendance({ month }: { month: string }) {
               );
             })}
           </div>
+          {/* Phones show holidays as a bar only, so their names are listed here. */}
+          {holidays.length > 0 && (
+            <ul className="mt-3 space-y-1 text-xs sm:hidden" aria-label="Holidays this month">
+              {holidays.map((h) => (
+                <li key={h.id} className="flex gap-2">
+                  <span className="tabular w-12 shrink-0 font-medium text-c-accent-text">{formatDateShort(h.date)}</span>
+                  <span className="min-w-0 wrap-break-word text-c-fg">{h.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           {/* Legend: the same labels and colours the calendar cells use. */}
           <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-c-border pt-3 text-xs text-c-muted">
             {[
@@ -178,12 +206,18 @@ async function MyAttendance({ month }: { month: string }) {
               { label: "Absent / short day", tone: "danger" },
               { label: "Leave", tone: "info" },
               { label: "Holiday", tone: "accent" },
+              { label: "Work from home", tone: "muted" },
             ].map((l) => (
               <li key={l.label} className="flex items-center gap-1.5">
-                <span aria-hidden className={cn("size-2.5 rounded-sm", toneCls[l.tone])} />
+                {/* Desktop cells use the soft tint, phones the solid bar; the ring in the status colour keeps the swatch visible in dark mode. */}
+                <span aria-hidden className={cn("size-2.5 rounded-sm ring-1 ring-current ring-inset", toneCls[l.tone])} />
                 {l.label}
               </li>
             ))}
+            <li className="flex items-center gap-1.5">
+              <span aria-hidden className="size-2.5 rounded-sm border border-c-border-strong bg-c-surface-2" />
+              Day off
+            </li>
             <li className="flex items-center gap-1.5">
               <span aria-hidden className="size-2.5 rounded-sm border border-c-accent" />
               Today
@@ -192,7 +226,7 @@ async function MyAttendance({ month }: { month: string }) {
         </CardBody>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Daily log" />
           {recs.length ? (
@@ -239,7 +273,7 @@ async function MyAttendance({ month }: { month: string }) {
         <Card>
           <CardHeader title="My correction requests" />
           {mine.length ? (
-            <ul className="divide-y divide-c-border">
+            <ul className="divide-y divide-c-divider">
               {mine.map((c) => (
                 <li key={c.id} className="space-y-1 px-5 py-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
@@ -290,7 +324,7 @@ async function TeamDay({ date }: { date: string }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <form className="flex items-end gap-2">
           <input type="hidden" name="tab" value="team" />
-          <label className="text-[0.8125rem] font-medium">
+          <label className="text-ui font-medium">
             <span className="mb-1.5 block">Date</span>
             <input type="date" name="date" defaultValue={date} max={today} className={inputClass} />
           </label>
@@ -437,7 +471,7 @@ async function Corrections() {
                   {formatDate(c.workDate)}
                   <span className="block text-xs text-c-subtle">Sent {formatDateTime(c.createdAt, tz)}</span>
                 </td>
-                <td className="tabular text-[0.8125rem] whitespace-nowrap text-c-muted">
+                <td className="tabular text-ui whitespace-nowrap text-c-muted">
                   {before && (before.in || before.out) ? (
                     <>
                       In {t(before.in)}
@@ -451,13 +485,13 @@ async function Corrections() {
                     "—"
                   )}
                 </td>
-                <td className="tabular text-[0.8125rem] whitespace-nowrap">
+                <td className="tabular text-ui whitespace-nowrap">
                   In {req(c.requestedCheckInAt)}
                   <br />
                   Out {req(c.requestedCheckOutAt)}
                   {conflict && <span className="mt-1 block max-w-[14rem] text-xs whitespace-normal text-c-danger">Can&apos;t be applied: {conflict}</span>}
                 </td>
-                <td className="hidden max-w-xs text-[0.8125rem] text-c-muted lg:table-cell">{c.reason}</td>
+                <td className="hidden max-w-xs text-ui text-c-muted lg:table-cell">{c.reason}</td>
                 <td>
                   <StatusBadge status={c.status} />
                   {c.reviewedAt && (

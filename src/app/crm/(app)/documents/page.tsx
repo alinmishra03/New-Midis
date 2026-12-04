@@ -110,7 +110,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/crm/do
               </span>
               <span>
                 <span className="block text-sm font-medium">Payslips</span>
-                <span className="text-[0.8125rem] text-c-muted">Generated as PDF from approved payroll runs.</span>
+                <span className="text-ui text-c-muted">Generated as PDF from approved payroll runs.</span>
               </span>
             </span>
             <Link href="/crm/payroll" className={buttonClass("secondary", "sm")}>

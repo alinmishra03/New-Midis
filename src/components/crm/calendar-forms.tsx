@@ -26,12 +26,12 @@ export function MeetingDialog({ people, today, canCompany, hasTeam }: { people: 
       {(close) => (
         <ActionForm action={scheduleMeetingAction} onSuccess={close} className="space-y-4">
           <TextField label="Title" name="title" required />
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <TextField label="Date" name="date" type="date" min={today} defaultValue={today} required />
             <TextField label="Starts" name="start" type="time" defaultValue="11:00" required />
             <TextField label="Ends" name="end" type="time" defaultValue="11:30" required />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Location" name="location" placeholder="Conference room / Office" />
             <TextField label="Video link" name="meetingLink" type="url" placeholder="https://meet.google.com/…" />
           </div>
@@ -49,9 +49,9 @@ export function MeetingDialog({ people, today, canCompany, hasTeam }: { people: 
           />
           {scope !== "company" && (
             <fieldset>
-              <legend className="mb-1.5 text-[0.8125rem] font-medium">Participants</legend>
+              <legend className="mb-1.5 text-ui font-medium">Participants</legend>
               <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter people" aria-label="Filter people" className="mb-2 h-8 w-full rounded-md border border-c-border bg-c-surface px-2.5 text-sm" />
-              <div className="grid max-h-44 gap-1.5 overflow-y-auto rounded-lg border border-c-border p-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 max-h-44 gap-1.5 overflow-y-auto rounded-lg border border-c-border p-3 sm:grid-cols-2">
                 {people.map((p) => (
                   <label key={p.value} className={`flex items-center gap-2 text-sm ${shown.includes(p) ? "" : "hidden"}`}>
                     <input type="checkbox" name="participants[]" value={p.value} className="size-4 accent-[var(--c-accent)]" />

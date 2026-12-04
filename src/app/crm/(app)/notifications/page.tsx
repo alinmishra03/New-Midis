@@ -44,27 +44,27 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/cr
       />
       <Card>
         {rows.length ? (
-          <ul className="divide-y divide-c-border">
+          <ul className="divide-y divide-c-divider">
             {rows.map((n) => (
               <li key={n.id} className={cn("flex items-start gap-3 px-5 py-4", !n.readAt && "bg-c-accent-soft/40")}>
                 <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.readAt ? "bg-transparent" : "bg-c-accent")} />
                 <div className="min-w-0 flex-1">
                   <p className={cn("text-sm", n.readAt ? "text-c-muted" : "font-medium")}>{n.title}</p>
-                  {n.body && <p className="mt-0.5 text-[0.8125rem] text-c-muted">{n.body}</p>}
+                  {n.body && <p className="mt-0.5 text-ui text-c-muted">{n.body}</p>}
                   <p className="mt-1 text-xs text-c-subtle" title={formatDateTime(n.createdAt, company.timezone)}>
                     {formatRelative(n.createdAt)}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {n.link && (
-                    <Link href={n.link} className="text-[0.8125rem] font-medium text-c-accent-text hover:underline">
+                    <Link href={n.link} className="text-ui font-medium text-c-accent-text hover:underline">
                       Open
                     </Link>
                   )}
                   {!n.readAt && (
                     <form action={markOneReadAction}>
                       <input type="hidden" name="id" value={n.id} />
-                      <button type="submit" className="text-[0.8125rem] text-c-muted hover:text-c-fg">
+                      <button type="submit" className="text-ui text-c-muted hover:text-c-fg">
                         Mark read
                       </button>
                     </form>

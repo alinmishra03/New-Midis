@@ -11,11 +11,11 @@ export type ButtonSize = "sm" | "md" | "lg" | "icon";
 export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSize = "md", className?: string) {
   return cn(
     "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap select-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
-    size === "sm" && "h-8 px-3 text-[0.8125rem]",
+    size === "sm" && "h-8 px-3 text-ui",
     size === "md" && "h-9 px-3.5 text-sm",
     size === "lg" && "h-11 px-5 text-sm",
     size === "icon" && "size-9",
-    variant === "primary" && "bg-c-accent text-c-on-accent shadow-c hover:bg-c-accent-hover hover:shadow-[0_1px_2px_rgb(0_0_0/0.08),0_4px_12px_-4px_rgb(239_135_22/0.45)]",
+    variant === "primary" && "bg-c-accent text-c-on-accent shadow-c hover:bg-c-accent-hover hover:shadow-[0_1px_2px_rgb(0_0_0/0.08),0_4px_12px_-6px_rgb(239_135_22/0.5)]",
     variant === "secondary" && "border border-c-border bg-c-surface text-c-fg shadow-c hover:border-c-border-strong hover:bg-c-hover",
     variant === "ghost" && "text-c-muted hover:bg-c-hover hover:text-c-fg",
     variant === "subtle" && "bg-c-hover text-c-fg hover:bg-c-border",
@@ -61,10 +61,12 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <header className={cn("flex items-start justify-between gap-3 border-b border-c-border px-5 py-4", className)}>
+    // A fixed minimum height keeps headers with and without an action button the same size across a row of cards.
+    // A title alone centres against its action; with a description the action stays beside the title at the top.
+    <header className={cn("flex min-h-14 justify-between gap-3 border-b border-c-divider px-5 py-3", description ? "items-start" : "items-center", className)}>
       <div className="min-w-0">
-        <h2 className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-c-fg">{title}</h2>
-        {description && <p className="mt-0.5 text-[0.8125rem] text-c-muted">{description}</p>}
+        <h2 className="text-md font-semibold tracking-[-0.01em] text-c-fg">{title}</h2>
+        {description && <p className="mt-0.5 text-ui text-c-muted">{description}</p>}
       </div>
       {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
     </header>
@@ -198,7 +200,7 @@ export function PageHeader({
  */
 export function Breadcrumb({ items, className }: { items: { label: string; href?: string }[]; className?: string }) {
   return (
-    <nav aria-label="Breadcrumb" className={cn("flex flex-wrap items-center gap-1 text-[0.8125rem] text-c-subtle", className)}>
+    <nav aria-label="Breadcrumb" className={cn("flex flex-wrap items-center gap-1 text-ui text-c-subtle", className)}>
       {items.map((b, i) => (
         <span key={`${b.label}-${i}`} className="flex min-w-0 items-center gap-1">
           {i > 0 && <ChevronRight aria-hidden className="size-3.5 shrink-0 text-c-border-strong" />}
@@ -225,7 +227,7 @@ export function Breadcrumb({ items, className }: { items: { label: string; href?
 export function FilterBar({ className, children, ...props }: ComponentProps<"form">) {
   return (
     <form
-      className={cn("flex flex-col gap-2 border-b border-c-border bg-c-surface-2/60 px-5 py-3 sm:flex-row sm:flex-wrap sm:items-center", className)}
+      className={cn("flex flex-col gap-2 border-b border-c-divider bg-c-surface-2/60 px-5 py-3 sm:flex-row sm:flex-wrap sm:items-center", className)}
       {...props}
     >
       {children}
@@ -235,7 +237,7 @@ export function FilterBar({ className, children, ...props }: ComponentProps<"for
 
 /** The "N results" note at the end of a FilterBar. */
 export function ResultCount({ children }: { children: ReactNode }) {
-  return <span className="tabular text-[0.8125rem] text-c-muted sm:ml-auto">{children}</span>;
+  return <span className="tabular text-ui text-c-muted sm:ml-auto">{children}</span>;
 }
 
 export function EmptyState({
@@ -255,7 +257,7 @@ export function EmptyState({
     <div className={cn("flex flex-col items-center justify-center px-6 py-10 text-center", className)}>
       {icon && <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-c-hover text-c-subtle ring-4 ring-c-surface-2 [&_svg]:size-5">{icon}</div>}
       <p className="text-sm font-medium text-c-fg">{title}</p>
-      {description && <p className="mt-1 max-w-sm text-[0.8125rem] text-c-muted">{description}</p>}
+      {description && <p className="mt-1 max-w-sm text-ui text-c-muted">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -278,17 +280,19 @@ export function StatCard({
 }) {
   const inner = (
     <>
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-[0.8125rem] font-medium text-c-muted">{label}</p>
-        {icon && <span className={cn("flex size-8 items-center justify-center rounded-lg [&_svg]:size-4", toneClass[tone])}>{icon}</span>}
+      {/* Room for a two-line label, so values in a row of cards line up when one label wraps. */}
+      <div className="flex min-h-10 items-start justify-between gap-3">
+        <p className="min-w-0 text-ui font-medium text-c-muted">{label}</p>
+        {icon && <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-current/10 ring-inset [&_svg]:size-4", toneClass[tone])}>{icon}</span>}
       </div>
-      <p className="tabular mt-2 text-2xl leading-none font-semibold tracking-[-0.02em] text-c-fg">{value}</p>
+      <p className="tabular mt-3 text-2xl leading-none font-semibold tracking-[-0.02em] text-c-fg">{value}</p>
       {hint && <p className="mt-2 text-xs text-c-subtle">{hint}</p>}
     </>
   );
+  // p-4 at every width: the company overview fits six of these in a row, about 150px each.
   const cls = "block rounded-xl border border-c-border bg-c-surface p-4 shadow-c";
   return href ? (
-    <Link href={href} className={cn(cls, "transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-c-border-strong hover:shadow-c-lg motion-reduce:hover:translate-y-0")}>
+    <Link href={href} className={cn(cls, "transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-c-border-strong hover:shadow-c-md motion-reduce:hover:translate-y-0")}>
       {inner}
     </Link>
   ) : (
@@ -322,8 +326,8 @@ export function ProgressBar({ value, tone = "accent", className, label }: { valu
 
 /* -------------------------------------------------------------------- avatar */
 
-const AVATAR_TINTS = ["#fdf1e4", "#e6f3ec", "#e8eefb", "#f3e8fb", "#fbe9eb", "#eef0f2"];
-const AVATAR_INKS = ["#aa5a0a", "#23714f", "#2a5bb8", "#7a3fb0", "#b9343f", "#4a4f57"];
+// Six tint/ink pairs defined per theme in globals.css (--c-av-1 … --c-av-6), so initials avatars stay soft in dark mode.
+const AVATAR_TINT_COUNT = 6;
 
 export function Avatar({
   name,
@@ -343,7 +347,7 @@ export function Avatar({
     .map((p) => p[0]!.toUpperCase())
     .join("");
   const hash = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const i = hash % AVATAR_TINTS.length;
+  const i = (hash % AVATAR_TINT_COUNT) + 1;
   const style = { width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.38)) };
   if (photoFileId) {
     return (
@@ -363,7 +367,7 @@ export function Avatar({
     <span
       aria-hidden
       className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-semibold", className)}
-      style={{ ...style, backgroundColor: AVATAR_TINTS[i], color: AVATAR_INKS[i] }}
+      style={{ ...style, backgroundColor: `var(--c-av-${i})`, color: `var(--c-av-${i}-ink)` }}
     >
       {initials || "?"}
     </span>
@@ -408,23 +412,24 @@ export function PersonCell({
  */
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("overflow-x-auto", className)}>
+    // `c-scroll-x` (globals.css) shades the edge that has more columns hidden, so a sideways-scrolling table reads as one.
+    <div className={cn("c-scroll-x overflow-x-auto", className)}>
       <table className="w-full min-w-[36rem] border-collapse text-left text-sm">{children}</table>
     </div>
   );
 }
-// Header labels are small caps-style for a calm, scannable header row. The first and last columns line up with
-// the card's own 1.25rem padding, so a table sits flush under its CardHeader.
+// Sentence-case header labels in a quiet tone keep the header row calm and scannable. The first and last columns
+// line up with the card's own 1.25rem padding, so a table sits flush under its CardHeader.
 export function THead({ children }: { children: ReactNode }) {
   return (
-    <thead className="border-b border-c-border bg-c-surface-2 text-[0.6875rem] font-semibold tracking-[0.04em] text-c-subtle uppercase [&_th]:px-4 [&_th]:py-2.5 [&_th]:font-semibold [&_th]:whitespace-nowrap [&_th:first-child]:pl-5 [&_th:last-child]:pr-5">
+    <thead className="border-b border-c-border bg-c-fg/[0.025] text-xs font-medium text-c-muted [&_th]:px-4 [&_th]:py-2.5 [&_th]:font-medium [&_th]:whitespace-nowrap [&_th:first-child]:pl-5 [&_th:last-child]:pr-5">
       {children}
     </thead>
   );
 }
 export function TBody({ children }: { children: ReactNode }) {
   return (
-    <tbody className="divide-y divide-c-border [&_td]:px-4 [&_td]:py-3 [&_td]:align-middle [&_td:first-child]:pl-5 [&_td:last-child]:pr-5 [&_tr]:transition-colors [&_tr:hover]:bg-c-surface-2">
+    <tbody className="divide-y divide-c-divider [&_td]:px-4 [&_td]:py-3 [&_td]:align-middle [&_td:first-child]:pl-5 [&_td:last-child]:pr-5 [&_tr]:transition-colors [&_tr:hover]:bg-c-fg/[0.025]">
       {children}
     </tbody>
   );
@@ -449,7 +454,7 @@ export function DescriptionList({ items, columns = 2 }: { items: { label: string
 
 export function Tabs({ tabs, active }: { tabs: { key: string; label: string; href: string; count?: number }[]; active: string }) {
   return (
-    <nav aria-label="Sections" className="-mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-c-border px-1">
+    <nav aria-label="Sections" className="c-scroll-x -mx-1 mb-6 flex gap-1 overflow-x-auto border-b border-c-border px-1 [--c-scroll-cover:var(--c-bg)]">
       {tabs.map((t) => {
         const on = t.key === active;
         return (
@@ -464,7 +469,7 @@ export function Tabs({ tabs, active }: { tabs: { key: string; label: string; hre
           >
             {t.label}
             {typeof t.count === "number" && t.count > 0 && (
-              <span className={cn("tabular rounded-full px-1.5 text-xs transition-colors", on ? "bg-c-accent-soft text-c-accent-text" : "bg-c-hover text-c-muted")}>{t.count}</span>
+              <span className={cn("tabular min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-medium transition-colors", on ? "bg-c-accent-soft text-c-accent-text" : "bg-c-hover text-c-muted")}>{t.count}</span>
             )}
             <span
               aria-hidden
@@ -485,7 +490,7 @@ export function Pagination({ page, pageSize, total, hrefFor }: { page: number; p
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-c-border px-5 py-3 text-[0.8125rem] text-c-muted">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-c-divider px-5 py-3 text-ui text-c-muted">
       <span className="tabular">
         Showing <span className="font-medium text-c-fg">{from}–{to}</span> of <span className="font-medium text-c-fg">{total}</span>
       </span>
@@ -524,7 +529,7 @@ const NOTICE_ICON = { info: Info, success: CircleCheck, warning: TriangleAlert, 
 export function Notice({ tone = "info", children, className }: { tone?: keyof typeof NOTICE_ICON; children: ReactNode; className?: string }) {
   const Icon = NOTICE_ICON[tone];
   return (
-    <div role={tone === "danger" || tone === "warning" ? "alert" : "status"} className={cn("flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-[0.8125rem] ring-1 ring-current/15 ring-inset", toneClass[tone], className)}>
+    <div role={tone === "danger" || tone === "warning" ? "alert" : "status"} className={cn("flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-ui ring-1 ring-current/15 ring-inset", toneClass[tone], className)}>
       <Icon aria-hidden className="mt-px size-4 shrink-0" />
       <div className="min-w-0">{children}</div>
     </div>

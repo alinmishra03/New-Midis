@@ -32,7 +32,7 @@ export function TestEmailButton({ disabled }: { disabled?: boolean }) {
         {pending ? <LoaderCircle className="animate-spin" /> : <Send />} {pending ? "Sending…" : "Send test email"}
       </button>
       {result && (
-        <p className={result.ok ? "text-[0.8125rem] text-c-success" : "text-[0.8125rem] text-c-danger"} role="status">
+        <p className={result.ok ? "text-ui text-c-success" : "text-ui text-c-danger"} role="status">
           {result.message}
           {result.id ? <span className="block font-mono text-xs text-c-subtle">Resend message id: {result.id}</span> : null}
         </p>

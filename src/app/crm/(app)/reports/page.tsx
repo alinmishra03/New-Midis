@@ -51,7 +51,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/crm/repo
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <nav aria-label="Reports" className="flex gap-1 self-start overflow-x-auto lg:sticky lg:top-20 lg:flex-col lg:rounded-xl lg:border lg:border-c-border lg:bg-c-surface lg:p-2 lg:shadow-c">
           {reports.map((r) => (
             <a
@@ -71,18 +71,18 @@ export default async function ReportsPage({ searchParams }: PageProps<"/crm/repo
               <input type="hidden" name="r" value={key} />
               {key !== "headcount" && (
                 <>
-                  <label className="text-[0.8125rem] font-medium">
+                  <label className="text-ui font-medium">
                     <span className="mb-1.5 block">From</span>
                     <input type="date" name="from" defaultValue={filters.from} max={today} className={inputClass} />
                   </label>
-                  <label className="text-[0.8125rem] font-medium">
+                  <label className="text-ui font-medium">
                     <span className="mb-1.5 block">To</span>
                     <input type="date" name="to" defaultValue={filters.to} max={today} className={inputClass} />
                   </label>
                 </>
               )}
               {key !== "payroll" && (
-                <label className="text-[0.8125rem] font-medium">
+                <label className="text-ui font-medium">
                   <span className="mb-1.5 block">Department</span>
                   <select name="department" defaultValue={filters.departmentId ?? ""} className={`${inputClass} sm:w-52`}>
                     <option value="">All departments</option>

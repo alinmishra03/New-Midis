@@ -43,7 +43,7 @@ export default async function ProfilePage() {
   return (
     <>
       <PageHeader title="My profile & settings" description="Keep your personal details up to date. HR manages your employment details." />
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="space-y-4">
           <Card>
             <CardBody className="flex flex-col items-center text-center">
@@ -76,7 +76,7 @@ export default async function ProfilePage() {
           </Card>
           <Card>
             <CardHeader title="Quick links" />
-            <ul className="divide-y divide-c-border">
+            <ul className="divide-y divide-c-divider">
               {LINKS.map((l) => (
                 <li key={l.href}>
                   <Link href={l.href} className="flex items-center justify-between px-5 py-2.5 text-sm hover:bg-c-surface-2">

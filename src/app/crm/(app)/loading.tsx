@@ -12,15 +12,15 @@ export default function CrmLoading() {
         <Skeleton className="h-7 w-48" />
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="space-y-3 rounded-xl border border-c-border bg-c-surface p-4">
+          <div key={i} className="space-y-3 rounded-xl border border-c-border bg-c-surface p-4 shadow-c">
             <Skeleton className="h-3.5 w-24" />
             <Skeleton className="h-6 w-16" />
           </div>
         ))}
       </div>
-      <div className="overflow-hidden rounded-xl border border-c-border bg-c-surface">
+      <div className="overflow-hidden rounded-xl border border-c-border bg-c-surface shadow-c">
         <div className="border-b border-c-border px-5 py-4">
           <Skeleton className="h-4 w-40" />
         </div>

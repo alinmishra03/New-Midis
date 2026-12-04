@@ -69,7 +69,7 @@ export function SheetTable({ columns, rows, headerRow, fileName }: { columns: { 
       </div>
 
       <div className="max-h-[70vh] overflow-auto rounded-lg border border-c-border">
-        <table className="min-w-full border-separate border-spacing-0 text-left text-[0.8125rem]">
+        <table className="min-w-full border-separate border-spacing-0 text-left text-ui">
           <thead>
             <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:z-20 [&>th]:border-b [&>th]:border-c-border [&>th]:bg-c-surface-2 [&>th]:px-3 [&>th]:py-2 [&>th]:align-bottom [&>th]:font-medium">
               <th scope="col" className="left-0 z-30! w-14 min-w-14 border-r text-right text-xs text-c-subtle" title={`The headings are row ${headerRow} of the file`}>
@@ -77,7 +77,7 @@ export function SheetTable({ columns, rows, headerRow, fileName }: { columns: { 
               </th>
               {columns.map((c, i) => (
                 <th key={i} scope="col" className={cn("border-r border-c-border text-c-fg", longCol[i] ? "min-w-[22rem]" : "min-w-[9rem]")}>
-                  <span className="block text-[0.625rem] font-normal tracking-wide text-c-subtle">{c.letter}</span>
+                  <span className="block text-2xs font-normal tracking-wide text-c-subtle">{c.letter}</span>
                   <span className="whitespace-pre-wrap">{c.heading}</span>
                 </th>
               ))}

@@ -54,7 +54,7 @@ async function Mine() {
   const [slips, structures] = await Promise.all([myPayslips(viewer), viewer.employee ? salaryHistory(viewer, viewer.employee.id) : Promise.resolve([])]);
   const current = structures[0];
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2">
         <CardHeader title="Payslips" description="Available once payroll for the month is approved." />
         {slips.length ? (
@@ -164,7 +164,7 @@ async function Salaries({ employeeId, today }: { employeeId?: string; today: str
   const history = selected ? await salaryHistory(viewer, selected.id) : [];
   const manage = can(viewer, "payroll.manage");
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_26rem]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_26rem]">
       <Card>
         <CardHeader title="Employees" description="Choose someone to see their salary history" />
         <Table>
@@ -201,7 +201,7 @@ async function Salaries({ employeeId, today }: { employeeId?: string; today: str
               action={manage && selected.id !== viewer.employee?.id ? <StructureDialog employeeId={selected.id} employeeName={selected.firstName} today={today} /> : undefined}
             />
             {history.length ? (
-              <ul className="divide-y divide-c-border">
+              <ul className="divide-y divide-c-divider">
                 {history.map((s) => {
                   const allow = s.allowances.reduce((t, a) => t + Number(a.amount), 0);
                   return (

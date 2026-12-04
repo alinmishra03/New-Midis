@@ -26,14 +26,14 @@ export function BarList({
   empty?: string;
 }) {
   const format = (v: number) => `${v.toLocaleString("en-IN")}${suffix}`;
-  if (!items.length || items.every((i) => i.value === 0)) return <p className="py-6 text-center text-[0.8125rem] text-c-subtle">{empty}</p>;
+  if (!items.length || items.every((i) => i.value === 0)) return <p className="py-6 text-center text-ui text-c-subtle">{empty}</p>;
   const max = Math.max(...items.map((i) => i.value), 1);
   return (
     <ul className="space-y-3">
       {items.map((item) => {
         const row = (
           <>
-            <div className="mb-1 flex items-baseline justify-between gap-3 text-[0.8125rem]">
+            <div className="mb-1 flex items-baseline justify-between gap-3 text-ui">
               <span className="truncate text-c-fg">{item.label}</span>
               <span className="tabular shrink-0 font-medium text-c-fg">{format(item.value)}</span>
             </div>
@@ -48,7 +48,7 @@ export function BarList({
         return (
           <li key={item.label}>
             {item.href ? (
-              <Link href={item.href} className="block rounded-md hover:[&_span:first-child]:text-c-accent-text">
+              <Link href={item.href} className="block rounded-md [&_span:first-child]:transition-colors hover:[&_span:first-child]:text-c-accent-text">
                 {row}
               </Link>
             ) : (
@@ -85,7 +85,7 @@ export function ColumnChart({
 }) {
   const format = (v: number) => `${Math.round(v).toLocaleString("en-IN")}${suffix}`;
   const [hover, setHover] = useState<number | null>(null);
-  if (!data.length) return <p className="py-6 text-center text-[0.8125rem] text-c-subtle">No data yet.</p>;
+  if (!data.length) return <p className="py-6 text-center text-ui text-c-subtle">No data yet.</p>;
 
   const max = fixedMax ?? niceMax(Math.max(...data.map((d) => d.value), 1));
   const ticks = [0, max / 2, max];
@@ -103,7 +103,7 @@ export function ColumnChart({
           return (
             <div key={t} className="pointer-events-none absolute inset-x-0" style={{ top: y }}>
               <div className="ml-9 border-t" style={{ borderColor: "var(--viz-grid)" }} />
-              <span className="tabular absolute -top-2 left-0 w-8 text-right text-[0.6875rem] text-c-subtle">{format(t)}</span>
+              <span className="tabular absolute -top-2 left-0 w-8 text-right text-2xs text-c-subtle">{format(t)}</span>
             </div>
           );
         })}
@@ -145,14 +145,14 @@ export function ColumnChart({
         {/* x labels: every label when few, otherwise every other */}
         <div className="absolute right-0 bottom-0 left-9 flex">
           {data.map((d, i) => (
-            <span key={i} className={cn("flex-1 truncate text-center text-[0.6875rem] text-c-subtle", data.length > 12 && i % 2 === 1 && "invisible")}>
+            <span key={i} className={cn("flex-1 truncate text-center text-2xs text-c-subtle", data.length > 12 && i % 2 === 1 && "invisible")}>
               {d.label}
             </span>
           ))}
         </div>
         {hover !== null && (
           <div
-            className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-lg border border-c-border bg-c-surface px-2.5 py-1.5 text-xs whitespace-nowrap shadow-c-lg"
+            className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-lg border border-c-border bg-c-surface px-2.5 py-1.5 text-xs whitespace-nowrap shadow-c-md"
             style={{
               left: `calc(2.25rem + (100% - 2.25rem) * ${(hover + 0.5) / data.length})`,
               top: Math.max(0, plotH - (data[hover]!.value / max) * plotH - 44),
@@ -222,7 +222,7 @@ export function SegmentedBar({ segments, label }: { segments: { label: string; v
       </div>
       <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5">
         {segments.map((s, i) => (
-          <li key={s.label} className="flex items-center gap-2 text-[0.8125rem]">
+          <li key={s.label} className="flex items-center gap-2 text-ui">
             <span aria-hidden className="size-2.5 shrink-0 rounded-sm" style={{ background: `var(--viz-${i + 1})` }} />
             <span className="truncate text-c-muted">{s.label}</span>
             <span className="tabular ml-auto font-medium text-c-fg">{s.value}</span>

@@ -72,10 +72,12 @@ export default async function PoliciesPage() {
             </THead>
             <TBody>
               {leaveTypes.map((t) => (
-                <tr key={t.id} className={t.isActive ? undefined : "opacity-60"}>
+                // Inactive types read as muted text (not opacity, which dropped below 4.5:1),
+                // with a faded colour dot and the "Inactive" badge to set them apart.
+                <tr key={t.id} className={t.isActive ? undefined : "text-c-muted"}>
                   <td>
                     <span className="flex items-center gap-2">
-                      <span aria-hidden className="size-2.5 rounded-full" style={{ background: t.color }} />
+                      <span aria-hidden className={`size-2.5 shrink-0 rounded-full${t.isActive ? "" : " opacity-40"}`} style={{ background: t.color }} />
                       {t.name} <span className="font-mono text-xs text-c-subtle">{t.code}</span>
                       {!t.isActive && <Badge>Inactive</Badge>}
                     </span>
@@ -96,7 +98,7 @@ export default async function PoliciesPage() {
           </Table>
         </Card>
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader title="Payroll policy" />
             <CardBody>

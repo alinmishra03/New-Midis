@@ -78,7 +78,7 @@ export default async function EmployeeProfilePage({ params, searchParams }: Page
             <p className="mt-0.5 text-sm text-c-muted">
               {[basic.designation?.title, basic.department?.name].filter(Boolean).join(" · ") || "No designation"} · {basic.employeeCode}
             </p>
-            <div className="mt-3 flex flex-wrap gap-2 text-[0.8125rem] text-c-muted">
+            <div className="mt-3 flex flex-wrap gap-2 text-ui text-c-muted">
               <a href={`mailto:${basic.officialEmail}`} className="flex min-w-0 items-center gap-1.5 rounded-full border border-c-border px-2.5 py-1 transition-colors hover:border-c-border-strong hover:text-c-fg">
                 <Mail className="size-3.5 shrink-0" /> <span className="truncate">{basic.officialEmail}</span>
               </a>
@@ -132,7 +132,7 @@ export default async function EmployeeProfilePage({ params, searchParams }: Page
       <Tabs active={tab} tabs={tabs.map((t) => ({ key: t.key, label: t.label, href: `/crm/employees/${basic.id}${t.key === "overview" ? "" : `?tab=${t.key}`}` }))} />
 
       {tab === "overview" && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
             {employment && (
               <Card>
@@ -299,7 +299,7 @@ async function AttendanceTab({ employeeId, timezone }: { employeeId: string; tim
 async function LeaveTab({ employeeId }: { employeeId: string }) {
   const [balances, history] = await Promise.all([getBalances(employeeId), leaveHistory(employeeId)]);
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Card>
         <CardHeader title="Balances this year" />
         <CardBody className="space-y-3">
@@ -354,11 +354,11 @@ async function LeaveTab({ employeeId }: { employeeId: string }) {
 async function WorkTab({ employeeId }: { employeeId: string }) {
   const { projects, tasks } = await workSummary(employeeId);
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Card>
         <CardHeader title="Projects" />
         {projects.length ? (
-          <ul className="divide-y divide-c-border">
+          <ul className="divide-y divide-c-divider">
             {projects.map((p) => (
               <li key={p.id}>
                 <Link href={`/crm/tasks/projects/${p.id}`} className="flex items-center justify-between gap-3 px-5 py-3 text-sm hover:bg-c-surface-2">
@@ -381,7 +381,7 @@ async function WorkTab({ employeeId }: { employeeId: string }) {
       <Card className="lg:col-span-2">
         <CardHeader title="Assigned tasks" />
         {tasks.length ? (
-          <ul className="divide-y divide-c-border">
+          <ul className="divide-y divide-c-divider">
             {tasks.map((t) => (
               <li key={t.id}>
                 <Link href={`/crm/tasks/${t.id}`} className="flex items-center gap-4 px-5 py-3 text-sm hover:bg-c-surface-2">
@@ -406,11 +406,11 @@ async function WorkTab({ employeeId }: { employeeId: string }) {
 async function PerformanceTab({ employeeId }: { employeeId: string }) {
   const { reviews, goals } = await performanceSummary(employeeId);
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card>
         <CardHeader title="Reviews" action={<ButtonLink href="/crm/performance" size="sm">Open</ButtonLink>} />
         {reviews.length ? (
-          <ul className="divide-y divide-c-border">
+          <ul className="divide-y divide-c-divider">
             {reviews.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
                 <span>
@@ -430,7 +430,7 @@ async function PerformanceTab({ employeeId }: { employeeId: string }) {
       <Card>
         <CardHeader title="Goals" />
         {goals.length ? (
-          <ul className="divide-y divide-c-border">
+          <ul className="divide-y divide-c-divider">
             {goals.map((g) => (
               <li key={g.id} className="space-y-2 px-5 py-3 text-sm">
                 <div className="flex items-center justify-between gap-3">
@@ -456,7 +456,7 @@ async function DocumentsTab({ employeeId }: { employeeId: string }) {
     <Card>
       <CardHeader title="Documents" action={can(viewer, "documents.manage") ? <ButtonLink href={`/crm/documents?employee=${employeeId}`} size="sm">Manage</ButtonLink> : undefined} />
       {docs.length ? (
-        <ul className="divide-y divide-c-border">
+        <ul className="divide-y divide-c-divider">
           {docs.map((d) => (
             <li key={d.id} className="flex items-center gap-3 px-5 py-3 text-sm">
               <FileText className="size-4 shrink-0 text-c-subtle" />
@@ -467,7 +467,7 @@ async function DocumentsTab({ employeeId }: { employeeId: string }) {
                   {d.visibility === "hr_only" && " · HR only"}
                 </span>
               </span>
-              <a href={`/crm/api/files/${d.fileId}?download=1`} className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-c-accent-text hover:underline">
+              <a href={`/crm/api/files/${d.fileId}?download=1`} className="flex items-center gap-1.5 text-ui font-medium text-c-accent-text hover:underline">
                 <Download className="size-3.5" /> Download
               </a>
             </li>

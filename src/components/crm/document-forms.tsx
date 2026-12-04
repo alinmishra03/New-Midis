@@ -33,7 +33,7 @@ export function UploadDocumentDialog({ hr, employees, categories, selfId, defaul
             <input type="hidden" name="employeeId" value={selfId ?? ""} />
           )}
           <TextField label="Title" name="title" required placeholder="e.g. Leave policy 2027" />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SelectField label="Category" name="category" options={categories} defaultValue={company ? "policy" : categories[0]?.value} />
             {hr ? (
               <SelectField
@@ -48,7 +48,7 @@ export function UploadDocumentDialog({ hr, employees, categories, selfId, defaul
             )}
           </div>
           <div>
-            <label htmlFor="doc-file" className="mb-1.5 block text-[0.8125rem] font-medium">
+            <label htmlFor="doc-file" className="mb-1.5 block text-ui font-medium">
               File <span className="text-c-danger">*</span>
             </label>
             <input id="doc-file" type="file" name="file" data-upload="any" required className={inputClass} />

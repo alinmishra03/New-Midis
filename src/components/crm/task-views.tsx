@@ -27,13 +27,13 @@ const COLUMN_DOT: Record<string, string> = { todo: "bg-c-subtle", in_progress: "
 
 export function TaskBoard({ rows, today, editable }: { rows: TaskRow[]; today: string; editable: boolean }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
       {TASK_STATUSES.map((col) => {
         const items = rows.filter((r) => r.status === col.key);
         return (
           <section key={col.key} aria-label={col.label} className="flex flex-col rounded-xl border border-c-border bg-c-surface-2">
             <header className="flex items-center justify-between px-4 py-3">
-              <h2 className="flex items-center gap-2 text-[0.8125rem] font-semibold">
+              <h2 className="flex items-center gap-2 text-ui font-semibold">
                 <span aria-hidden className={cn("size-2 rounded-full", COLUMN_DOT[col.key] ?? "bg-c-subtle")} />
                 {col.label}
               </h2>

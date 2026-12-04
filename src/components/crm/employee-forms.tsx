@@ -53,13 +53,13 @@ function Section({ title, description, children }: { title: string; description?
   return (
     // first-of-type (not first): when editing, a hidden <input> comes before the first section, which used to
     // give the first section a stray top divider. On wide forms the heading sits beside its fields.
-    <fieldset className="grid gap-x-8 gap-y-4 border-t border-c-border pt-6 first-of-type:border-0 first-of-type:pt-0 @2xl:grid-cols-[13rem_1fr]">
+    <fieldset className="grid grid-cols-1 gap-x-8 gap-y-4 border-t border-c-border pt-6 first-of-type:border-0 first-of-type:pt-0 @2xl:grid-cols-[13rem_1fr]">
       <legend className="sr-only">{title}</legend>
       <div>
         <p className="text-sm font-semibold text-c-fg">{title}</p>
-        {description && <p className="mt-0.5 text-[0.8125rem] text-c-muted">{description}</p>}
+        {description && <p className="mt-0.5 text-ui text-c-muted">{description}</p>}
       </div>
-      <div className="grid min-w-0 gap-x-5 gap-y-4 sm:grid-cols-2">{children}</div>
+      <div className="grid grid-cols-1 min-w-0 gap-x-5 gap-y-4 sm:grid-cols-2">{children}</div>
     </fieldset>
   );
 }
@@ -277,14 +277,14 @@ export function ChangeEmailButton({ employeeId, currentEmail, invited }: { emplo
     >
       <ActionForm action={changeAccountEmailAction} onSuccess={() => setOpen(false)} className="space-y-4">
         <input type="hidden" name="id" value={employeeId} />
-        <p className="text-[0.8125rem] text-c-muted">
+        <p className="text-ui text-c-muted">
           Current: <span className="text-c-fg">{currentEmail}</span>
         </p>
         <TextField label="New email address" name="email" type="email" required autoComplete="off" />
         {invited ? (
           <CheckboxField name="sendInvite" defaultChecked label="Email a new activation link to the new address" hint="They haven't activated their account yet." />
         ) : (
-          <p className="text-[0.8125rem] text-c-muted">They&apos;ll sign in with the new address from now on. If they also need a new password, use &ldquo;Reset password&rdquo;.</p>
+          <p className="text-ui text-c-muted">They&apos;ll sign in with the new address from now on. If they also need a new password, use &ldquo;Reset password&rdquo;.</p>
         )}
         <FormActions>
           <SubmitButton pendingLabel="Saving…">Change email</SubmitButton>
@@ -317,7 +317,7 @@ export function ImportEmployees() {
       )}
     >
       <div className="space-y-4">
-        <p className="text-[0.8125rem] text-c-muted">
+        <p className="text-ui text-c-muted">
           Columns: <code className="text-xs">first_name, last_name, email, role, department, designation, manager_email, joining_date (YYYY-MM-DD), employment_type, phone, work_location</code>. Only first_name, email and joining_date are required.
         </p>
         <a href="/crm/api/employees/template" download className={buttonClass("ghost", "sm")}>

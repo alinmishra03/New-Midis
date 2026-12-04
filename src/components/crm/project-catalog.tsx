@@ -94,7 +94,7 @@ export function ProjectCatalog({ rows, params }: { rows: CatalogProject[]; param
               href={withParams(BASE, { view: "projects" }, { section: s.key })}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors [&_svg]:size-3.5",
+                "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-ui font-medium whitespace-nowrap transition-colors [&_svg]:size-3.5",
                 on ? "border-c-accent/40 bg-c-accent-soft text-c-accent-text" : "border-c-border bg-c-surface text-c-muted hover:border-c-border-strong hover:text-c-fg",
               )}
             >
@@ -109,7 +109,7 @@ export function ProjectCatalog({ rows, params }: { rows: CatalogProject[]; param
       <Card className={cn(section === "archived" && "bg-c-surface-2/40")}>
         <div className="flex flex-col gap-3 border-b border-c-border px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <h2 className="flex items-center gap-2 text-[0.9375rem] font-semibold text-c-fg [&_svg]:size-4 [&_svg]:text-c-subtle">
+            <h2 className="flex items-center gap-2 text-md font-semibold text-c-fg [&_svg]:size-4 [&_svg]:text-c-subtle">
               {SECTION_ICON[section]}
               {meta.title}
               <span className="tabular text-sm font-normal text-c-muted">({filtering ? `${filtered.length} of ${inSection.length}` : inSection.length})</span>
@@ -121,7 +121,7 @@ export function ProjectCatalog({ rows, params }: { rows: CatalogProject[]; param
             <input type="hidden" name="section" value={section} />
             {sort !== "name" && <input type="hidden" name="sort" value={sort} />}
             {dir !== "asc" && <input type="hidden" name="dir" value={dir} />}
-            <input name="q" defaultValue={q} placeholder="Search by name" aria-label="Search by project name" className={cn(inputClass, "h-8 w-full text-[0.8125rem] sm:w-48")} />
+            <input name="q" defaultValue={q} placeholder="Search by name" aria-label="Search by project name" className={cn(inputClass, "h-8 w-full text-ui sm:w-48")} />
             <FilterSelect name="env" label="Environment" all="All environments" value={env} options={envOptions} />
             <FilterSelect name="dev" label="Development status" all="All dev statuses" value={dev} options={devOptions} />
             <button type="submit" className={buttonClass("secondary", "sm")}>
@@ -220,7 +220,7 @@ function SummaryStrip({ total, counts }: { total: number; counts: Record<Section
 
 function FilterSelect({ name, label, all, value, options }: { name: string; label: string; all: string; value: string; options: string[] }) {
   return (
-    <select name={name} defaultValue={value} aria-label={label} className={cn(inputClass, "h-8 w-auto min-w-36 text-[0.8125rem]")}>
+    <select name={name} defaultValue={value} aria-label={label} className={cn(inputClass, "h-8 w-auto min-w-36 text-ui")}>
       <option value="">{all}</option>
       {options.map((o) => (
         <option key={o || NOT_SET} value={o || NOT_SET}>
@@ -244,7 +244,7 @@ function Row({ p, n, section }: { p: CatalogProject; n: number; section: Section
           {p.name}
         </Link>
         <span className="mt-0.5 flex flex-wrap items-center gap-1">
-          <span className="font-mono text-[0.6875rem] text-c-subtle 2xl:hidden">{p.code}</span>
+          <span className="font-mono text-2xs text-c-subtle 2xl:hidden">{p.code}</span>
           {p.isCategory && <Badge tone="neutral">Category</Badge>}
           {section === "shopify" && !p.isCategory && isClosed(p.devStatus) && <Badge tone="neutral">Not live</Badge>}
           {p.isShopify && section !== "shopify" && <Badge tone="warning">Shopify</Badge>}
@@ -318,7 +318,7 @@ function UrlLink({ link, small }: { link: SiteLink; small?: boolean }) {
         target="_blank"
         rel="noopener noreferrer"
         title={link.url}
-        className={cn("inline-flex min-w-0 items-center gap-1 hover:underline", small ? "text-xs text-c-muted hover:text-c-fg" : "text-[0.8125rem] text-c-accent-text")}
+        className={cn("inline-flex min-w-0 items-center gap-1 hover:underline", small ? "text-xs text-c-muted hover:text-c-fg" : "text-ui text-c-accent-text")}
       >
         <span className="truncate">{label}</span>
         <ExternalLink aria-hidden className="size-3 shrink-0 opacity-60" />
@@ -332,16 +332,16 @@ function UrlLink({ link, small }: { link: SiteLink; small?: boolean }) {
 function KindBadge({ kind }: { kind: SiteLink["kind"] }) {
   if (kind === "vercel")
     return (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded bg-c-fg px-1.5 py-px text-[0.625rem] leading-4 font-semibold text-c-surface" title="Vercel deployment">
+      <span className="inline-flex shrink-0 items-center gap-1 rounded bg-c-fg px-1.5 py-px text-2xs leading-4 font-semibold text-c-surface" title="Vercel deployment">
         <svg aria-hidden viewBox="0 0 24 24" className="size-2 fill-current">
           <path d="M12 2 24 22H0z" />
         </svg>
         Vercel
       </span>
     );
-  if (kind === "custom") return <span className="shrink-0 rounded border border-c-border px-1.5 py-px text-[0.625rem] leading-4 font-medium text-c-muted">Domain</span>;
-  if (kind === "shopify") return <span className="shrink-0 rounded bg-c-success-soft px-1.5 py-px text-[0.625rem] leading-4 font-medium text-c-success">Shopify</span>;
-  return <span className="shrink-0 rounded border border-c-border px-1.5 py-px text-[0.625rem] leading-4 font-medium text-c-muted">Preview</span>;
+  if (kind === "custom") return <span className="shrink-0 rounded border border-c-border px-1.5 py-px text-2xs leading-4 font-medium text-c-muted">Domain</span>;
+  if (kind === "shopify") return <span className="shrink-0 rounded bg-c-success-soft px-1.5 py-px text-2xs leading-4 font-medium text-c-success">Shopify</span>;
+  return <span className="shrink-0 rounded border border-c-border px-1.5 py-px text-2xs leading-4 font-medium text-c-muted">Preview</span>;
 }
 
 function stage(value: string | null) {

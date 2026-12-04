@@ -23,7 +23,7 @@ export default async function InterviewPage({ params }: PageProps<"/crm/recruitm
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title={`Interview — ${candidate.fullName}`} description={job?.title} actions={<StatusBadge status={iv.status} />} />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>
           <CardHeader title="Details" />
           <CardBody>

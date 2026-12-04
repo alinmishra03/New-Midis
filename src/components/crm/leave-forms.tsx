@@ -56,7 +56,7 @@ export function ApplyLeaveDialog({ types, today, autoOpen }: { types: LeaveTypeO
         )}
         <TextAreaField label="Reason" name="reason" rows={3} required />
         <div>
-          <label className="mb-1.5 block text-[0.8125rem] font-medium" htmlFor="leave-doc">
+          <label className="mb-1.5 block text-ui font-medium" htmlFor="leave-doc">
             Supporting document {type?.documentRequiredAfterDays !== null && type?.documentRequiredAfterDays !== undefined ? <span className="font-normal text-c-muted">(required beyond {type.documentRequiredAfterDays} day{type.documentRequiredAfterDays === 1 ? "" : "s"})</span> : <span className="font-normal text-c-muted">(optional)</span>}
           </label>
           <input id="leave-doc" type="file" name="document" data-upload="any" accept="application/pdf,image/png,image/jpeg,image/webp" className={inputClass} />

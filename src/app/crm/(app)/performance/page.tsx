@@ -43,11 +43,11 @@ async function Mine() {
   if (!viewer.employee) return <Card><EmptyState icon={<TriangleAlert />} title="Your account isn't linked to an employee record" /></Card>;
   const [reviews, goals] = await Promise.all([myReviews(viewer), goalsFor(viewer, viewer.employee.id)]);
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card>
         <CardHeader title="My reviews" />
         {reviews.length ? (
-          <ul className="divide-y divide-c-border">
+          <ul className="divide-y divide-c-divider">
             {reviews.map((r) => (
               <li key={r.id}>
                 <Link href={`/crm/performance/reviews/${r.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-c-surface-2">
@@ -70,7 +70,7 @@ async function Mine() {
       <Card>
         <CardHeader title="My goals" action={<GoalDialog employeeId={viewer.employee.id} />} />
         {goals.length ? (
-          <ul className="divide-y divide-c-border">
+          <ul className="divide-y divide-c-divider">
             {goals.map((g) => (
               <li key={g.id} className="space-y-2 px-5 py-3">
                 <div className="flex items-start justify-between gap-3">
@@ -126,7 +126,7 @@ async function Team() {
                 <StatusBadge status={r.status} label={STATUS_LABEL[r.status]} />
               </td>
               <td className="text-right">
-                <Link href={`/crm/performance/reviews/${r.id}`} className="text-[0.8125rem] font-medium text-c-accent-text hover:underline">
+                <Link href={`/crm/performance/reviews/${r.id}`} className="text-ui font-medium text-c-accent-text hover:underline">
                   {r.status === "manager_review" && r.employeeId !== viewer.employee?.id ? "Review" : "Open"}
                 </Link>
               </td>

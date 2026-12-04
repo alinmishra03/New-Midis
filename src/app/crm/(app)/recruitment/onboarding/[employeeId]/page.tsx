@@ -39,7 +39,7 @@ export default async function OnboardingPage({ params }: PageProps<"/crm/recruit
           <EmptyState icon={<ListChecks />} title="No checklist yet" />
         </Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {ORDER.filter((cat) => items.some((i) => i.category === cat)).map((cat) => (
             <Card key={cat}>
               <CardHeader title={humanize(cat)} />
