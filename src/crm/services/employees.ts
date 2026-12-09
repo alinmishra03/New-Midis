@@ -25,7 +25,7 @@ export const PAGE_SIZE = 25;
  * details (name, designation, department, work email, manager). Former
  * employees and role filters are for people who can view all records.
  */
-export async function listEmployees(viewer: Viewer, f: DirectoryFilters) {
+function directoryWhere(viewer: Viewer, f: DirectoryFilters) {
   const seeAll = can(viewer, "employees.view_all");
   const conds: SQL[] = [];
   // Unknown status / malformed department values from the address bar are ignored, not sent to the database.
@@ -45,15 +45,17 @@ export async function listEmployees(viewer: Viewer, f: DirectoryFilters) {
       )!,
     );
   }
-  const where = conds.length ? and(...conds) : undefined;
-  const page = Math.max(1, f.page ?? 1);
+  return conds.length ? and(...conds) : undefined;
+}
 
+/** The directory's row shape and joins; callers add the where clause, order and paging. */
+function directorySelect() {
   const manager = db
     .select({ id: employees.id, name: sql<string>`${employees.firstName} || ' ' || ${employees.lastName}`.as("manager_name") })
     .from(employees)
     .as("mgr");
 
-  const base = db
+  return db
     .select({
       id: employees.id,
       employeeCode: employees.employeeCode,
@@ -76,35 +78,67 @@ export async function listEmployees(viewer: Viewer, f: DirectoryFilters) {
     .leftJoin(designations, eq(designations.id, employees.designationId))
     .leftJoin(manager, eq(manager.id, employees.managerId))
     .leftJoin(users, eq(users.id, employees.userId))
+    .leftJoin(roles, eq(roles.id, users.roleId));
+}
+
+/** How many directory rows match the filters (same joins the filters can refer to). */
+function directoryCount(where: SQL | undefined) {
+  return db
+    .select({ n: count() })
+    .from(employees)
+    .leftJoin(designations, eq(designations.id, employees.designationId))
+    .leftJoin(users, eq(users.id, employees.userId))
     .leftJoin(roles, eq(roles.id, users.roleId))
     .where(where);
+}
+
+export async function listEmployees(viewer: Viewer, f: DirectoryFilters) {
+  const where = directoryWhere(viewer, f);
+  const page = Math.max(1, f.page ?? 1);
 
   const [rows, [total]] = await Promise.all([
-    base
+    directorySelect()
+      .where(where)
       .orderBy(f.sort === "joined" ? desc(employees.joiningDate) : asc(employees.firstName), asc(employees.lastName))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
-    db
-      .select({ n: count() })
-      .from(employees)
-      .leftJoin(designations, eq(designations.id, employees.designationId))
-      .leftJoin(users, eq(users.id, employees.userId))
-      .leftJoin(roles, eq(roles.id, users.roleId))
-      .where(where),
+    directoryCount(where),
   ]);
   return { rows, total: total?.n ?? 0, page };
 }
 
-/** Rows for CSV export (HR / view_all only). */
+export type DirectoryRow = Awaited<ReturnType<typeof listEmployees>>["rows"][number];
+
+/** Rows fetched per round trip while exporting; only one batch is held in memory at a time. */
+const EXPORT_BATCH = 500;
+
+/**
+ * CSV export of the directory (HR / view_all only), with the same filters and
+ * order as the directory's default view (first name, last name). Returns the
+ * row count up front (for the audit entry) and the rows as batches, read with
+ * keyset paging so a large export never sits in memory all at once.
+ */
 export async function exportEmployees(viewer: Viewer, f: DirectoryFilters) {
   if (!can(viewer, "employees.view_all")) throw new ForbiddenError();
-  const out: Awaited<ReturnType<typeof listEmployees>>["rows"] = [];
-  for (let page = 1; ; page++) {
-    const r = await listEmployees(viewer, { ...f, page });
-    out.push(...r.rows);
-    if (out.length >= r.total || !r.rows.length) break;
+  const where = directoryWhere(viewer, f);
+  const [total] = await directoryCount(where);
+
+  async function* batches(): AsyncGenerator<DirectoryRow[]> {
+    let after: { firstName: string; lastName: string; id: string } | null = null;
+    for (;;) {
+      const rows: DirectoryRow[] = await directorySelect()
+        .where(and(where, after ? sql`(${employees.firstName}, ${employees.lastName}, ${employees.id}) > (${after.firstName}, ${after.lastName}, ${after.id}::uuid)` : undefined))
+        // id breaks ties between people with the same name, so every row is read exactly once.
+        .orderBy(asc(employees.firstName), asc(employees.lastName), asc(employees.id))
+        .limit(EXPORT_BATCH);
+      if (rows.length) yield rows;
+      if (rows.length < EXPORT_BATCH) return;
+      const last = rows[rows.length - 1]!;
+      after = { firstName: last.firstName, lastName: last.lastName, id: last.id };
+    }
   }
-  return out;
+
+  return { total: total?.n ?? 0, batches: batches() };
 }
 
 /* ================================================================ detail */
@@ -538,6 +572,22 @@ export async function reactivateEmployee(viewer: Viewer, employeeId: string) {
 }
 
 /* ========================================================= form options */
+
+/**
+ * Only what the directory's filter bar needs (departments and roles), with the
+ * same filters, order and shape as `employeeFormOptions`, without its employee,
+ * designation and schedule lists.
+ */
+export async function directoryFilterOptions() {
+  const [depts, rolesList] = await Promise.all([
+    db.select({ id: departments.id, name: departments.name }).from(departments).where(eq(departments.isActive, true)).orderBy(asc(departments.name)),
+    db.select({ key: roles.key, name: roles.name }).from(roles).orderBy(asc(roles.name)),
+  ]);
+  return {
+    departments: depts.map((d) => ({ value: d.id, label: d.name })),
+    roles: rolesList.map((r) => ({ value: r.key, label: r.name })),
+  };
+}
 
 export async function employeeFormOptions() {
   const [depts, desigs, mgrs, rolesList, schedules] = await Promise.all([

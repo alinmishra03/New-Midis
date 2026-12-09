@@ -110,9 +110,10 @@ export function computeMetrics(
 
 /** What kind of day a date is for an employee. */
 export async function dayContext(employeeId: string, date: ISODate) {
-  const schedule = await getScheduleForEmployee(employeeId);
-  const holidays = await publicHolidaySet(date, date);
-  const [leave, wfh] = await Promise.all([
+  // Independent reads, loaded together.
+  const [schedule, holidays, leave, wfh] = await Promise.all([
+    getScheduleForEmployee(employeeId),
+    publicHolidaySet(date, date),
     db.query.leaveRequests.findFirst({
       where: and(
         eq(leaveRequests.employeeId, employeeId),
@@ -148,10 +149,10 @@ export async function getRecord(employeeId: string, date: ISODate) {
 export async function getTodayState(employeeId: string) {
   const company = await getCompany();
   const today = todayIn(company.timezone);
-  const [ctx, { record, breaks }] = await Promise.all([dayContext(employeeId, today), getRecord(employeeId, today)]);
+  const [ctx, { record, breaks }, exempt] = await Promise.all([dayContext(employeeId, today), getRecord(employeeId, today), isEmployeeAttendanceExempt(employeeId)]);
   const openBreak = breaks.find((b) => !b.endAt) ?? null;
   const live = record?.checkInAt ? computeMetrics(record, breaks, ctx.schedule, company.timezone) : null;
-  return { today, timezone: company.timezone, ctx, record, breaks, openBreak, live, exempt: await isEmployeeAttendanceExempt(employeeId) };
+  return { today, timezone: company.timezone, ctx, record, breaks, openBreak, live, exempt };
 }
 
 /** The viewer's employee record, for the check-in/out/break actions. Exempt employees are refused. */
@@ -293,16 +294,20 @@ export async function recordsBetween(employeeIds: string[] | "all", from: ISODat
 export async function monthSummary(employeeId: string, from: ISODate, to: ISODate) {
   const company = await getCompany();
   const today = todayIn(company.timezone);
-  const schedule = await getScheduleForEmployee(employeeId);
-  const holidays = await publicHolidaySet(from, to);
-  const recs = await recordsBetween([employeeId], from, to);
-  const leaves = await db
-    .select()
-    .from(leaveRequests)
-    .where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.status, "approved"), lte(leaveRequests.startDate, to), gte(leaveRequests.endDate, from)));
-
-  // Only days the person was employed count: nobody is "absent" before they joined.
-  const emp = await db.query.employees.findFirst({ where: eq(employees.id, employeeId), columns: { joiningDate: true, exitDate: true } });
+  // Independent reads, loaded together.
+  const [schedule, holidays, recs, leaves, emp, exempt] = await Promise.all([
+    getScheduleForEmployee(employeeId),
+    publicHolidaySet(from, to),
+    recordsBetween([employeeId], from, to),
+    db
+      .select()
+      .from(leaveRequests)
+      .where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.status, "approved"), lte(leaveRequests.startDate, to), gte(leaveRequests.endDate, from))),
+    // Only days the person was employed count: nobody is "absent" before they joined.
+    db.query.employees.findFirst({ where: eq(employees.id, employeeId), columns: { joiningDate: true, exitDate: true } }),
+    // Exempt (CEOs): never absent or late; any records they have are still listed.
+    isEmployeeAttendanceExempt(employeeId),
+  ]);
   const first = emp && emp.joiningDate > from ? emp.joiningDate : from;
   const last = emp?.exitDate && emp.exitDate < to ? emp.exitDate : to;
 
@@ -322,8 +327,6 @@ export async function monthSummary(employeeId: string, from: ISODate, to: ISODat
     const r = byDate.get(d);
     if (!r && d < today) absentDays++;
   }
-  // Exempt (CEOs): never absent or late; any records they have are still listed.
-  const exempt = await isEmployeeAttendanceExempt(employeeId);
   return {
     exempt,
     workingDays,
