@@ -41,23 +41,23 @@ export async function personalSummary(viewer: Viewer) {
   const emp = viewer.employee;
   if (!emp) return null;
 
-  const [profile] = await db
-    .select({
-      designation: designations.title,
-      department: departments.name,
-      joiningDate: employees.joiningDate,
-      employmentStatus: employees.employmentStatus,
-      workLocation: employees.workLocation,
-    })
-    .from(employees)
-    .leftJoin(designations, eq(designations.id, employees.designationId))
-    .leftJoin(departments, eq(departments.id, employees.departmentId))
-    .where(eq(employees.id, emp.id));
-  const manager = emp.managerId
-    ? await db.query.employees.findFirst({ where: eq(employees.id, emp.managerId), columns: { firstName: true, lastName: true } })
-    : undefined;
-
-  const [month, balances, pendingLeave, myTasks, upcomingMeetings, holidays, activity] = await Promise.all([
+  // All independent reads, loaded together (the manager id comes from the viewer, not the profile row).
+  const [[profile], manager, month, balances, pendingLeave, myTasks, upcomingMeetings, holidays, activity] = await Promise.all([
+    db
+      .select({
+        designation: designations.title,
+        department: departments.name,
+        joiningDate: employees.joiningDate,
+        employmentStatus: employees.employmentStatus,
+        workLocation: employees.workLocation,
+      })
+      .from(employees)
+      .leftJoin(designations, eq(designations.id, employees.designationId))
+      .leftJoin(departments, eq(departments.id, employees.departmentId))
+      .where(eq(employees.id, emp.id)),
+    emp.managerId
+      ? db.query.employees.findFirst({ where: eq(employees.id, emp.managerId), columns: { firstName: true, lastName: true } })
+      : undefined,
     monthSummary(emp.id, startOfMonth(today), endOfMonth(today)),
     getBalances(emp.id),
     db
@@ -147,8 +147,7 @@ export async function celebrations(days = 30, employeeIds?: string[]) {
 /* ------------------------------------------------------- people analytics */
 
 async function workingDaysBack(today: ISODate, n: number) {
-  const schedule = await getDefaultSchedule();
-  const holidays = await publicHolidaySet(addDays(today, -n * 2 - 7), today);
+  const [schedule, holidays] = await Promise.all([getDefaultSchedule(), publicHolidaySet(addDays(today, -n * 2 - 7), today)]);
   const out: ISODate[] = [];
   for (let d = today; out.length < n; d = addDays(d, -1)) {
     if (schedule.workingDays.includes(isoWeekday(d)) && !holidays.has(d)) out.unshift(d);
@@ -165,10 +164,16 @@ export async function peopleStats(scopeIds: string[] | "all") {
   const recScope = scopeIds === "all" ? undefined : inArray(attendanceRecords.employeeId, scopeIds.length ? scopeIds : ["00000000-0000-0000-0000-000000000000"]);
   const empIdsForLeave = scopeIds === "all" ? undefined : scopeIds;
 
-  const [[total], [active], [joiners], allTodayRecs, leaveToday, wfhToday, activeIds, exempt] = await Promise.all([
-    db.select({ n: count() }).from(employees).where(inScope),
-    db.select({ n: count() }).from(employees).where(and(ACTIVE, inScope)),
-    db.select({ n: count() }).from(employees).where(and(ACTIVE, gte(employees.joiningDate, addDays(today, -30)), inScope)),
+  const [[counts], allTodayRecs, leaveToday, wfhToday, activeIds, exempt] = await Promise.all([
+    // Total, active and new-joiner counts in one pass, with the same conditions as three separate counts.
+    db
+      .select({
+        total: count(),
+        active: sql<number>`count(*) filter (where ${ACTIVE})::int`,
+        joiners: sql<number>`count(*) filter (where ${and(ACTIVE, gte(employees.joiningDate, addDays(today, -30)))})::int`,
+      })
+      .from(employees)
+      .where(inScope),
     db.select().from(attendanceRecords).where(and(eq(attendanceRecords.workDate, today), recScope)),
     onLeaveOn(today, empIdsForLeave),
     db
@@ -192,9 +197,9 @@ export async function peopleStats(scopeIds: string[] | "all") {
 
   return {
     today,
-    total: total?.n ?? 0,
-    active: active?.n ?? 0,
-    newJoiners: joiners?.n ?? 0,
+    total: counts?.total ?? 0,
+    active: counts?.active ?? 0,
+    newJoiners: counts?.joiners ?? 0,
     /** Active, not on leave and not attendance-exempt: who should check in today. */
     expectedToday,
     exemptIds: exempt,
@@ -209,13 +214,15 @@ export async function peopleStats(scopeIds: string[] | "all") {
 }
 
 export async function departmentDistribution() {
-  const rows = await db
-    .select({ id: departments.id, name: departments.name, n: count(employees.id) })
-    .from(departments)
-    .leftJoin(employees, and(eq(employees.departmentId, departments.id), ACTIVE))
-    .where(eq(departments.isActive, true))
-    .groupBy(departments.id, departments.name);
-  const [unassigned] = await db.select({ n: count() }).from(employees).where(and(ACTIVE, isNull(employees.departmentId)));
+  const [rows, [unassigned]] = await Promise.all([
+    db
+      .select({ id: departments.id, name: departments.name, n: count(employees.id) })
+      .from(departments)
+      .leftJoin(employees, and(eq(employees.departmentId, departments.id), ACTIVE))
+      .where(eq(departments.isActive, true))
+      .groupBy(departments.id, departments.name),
+    db.select({ n: count() }).from(employees).where(and(ACTIVE, isNull(employees.departmentId))),
+  ]);
   const list = rows.map((r) => ({ label: r.name, value: r.n, href: `/crm/employees?department=${r.id}` }));
   if (unassigned?.n) list.push({ label: "No department", value: unassigned.n, href: "/crm/employees" });
   return list.sort((a, b) => b.value - a.value);
@@ -225,21 +232,23 @@ export async function departmentDistribution() {
 export async function attendanceTrend(scopeIds: string[] | "all", n = 14) {
   const company = await getCompany();
   const today = todayIn(company.timezone);
-  const days = await workingDaysBack(today, n);
-  if (!days.length) return [];
-  const recScope = scopeIds === "all" ? undefined : inArray(attendanceRecords.employeeId, scopeIds.length ? scopeIds : ["00000000-0000-0000-0000-000000000000"]);
   // Exempt employees (CEOs) are left out of both sides of the rate.
-  const exempt = [...(await attendanceExemptIds())];
-  const rows = await db
-    .select({ date: attendanceRecords.workDate, present: sql<number>`count(*) filter (where ${attendanceRecords.checkInAt} is not null)::int`, late: sql<number>`count(*) filter (where ${attendanceRecords.lateMinutes} > 0)::int` })
-    .from(attendanceRecords)
-    .where(and(gte(attendanceRecords.workDate, days[0]!), lte(attendanceRecords.workDate, today), recScope, exempt.length ? notInArray(attendanceRecords.employeeId, exempt) : undefined))
-    .groupBy(attendanceRecords.workDate);
+  const [days, exemptSet] = await Promise.all([workingDaysBack(today, n), attendanceExemptIds()]);
+  if (!days.length) return [];
+  const exempt = [...exemptSet];
+  const recScope = scopeIds === "all" ? undefined : inArray(attendanceRecords.employeeId, scopeIds.length ? scopeIds : ["00000000-0000-0000-0000-000000000000"]);
   const empScope = scopeIds === "all" ? undefined : inArray(employees.id, scopeIds.length ? scopeIds : ["00000000-0000-0000-0000-000000000000"]);
-  const staff = await db
-    .select({ joiningDate: employees.joiningDate, exitDate: employees.exitDate })
-    .from(employees)
-    .where(and(empScope, exempt.length ? notInArray(employees.id, exempt) : undefined));
+  const [rows, staff] = await Promise.all([
+    db
+      .select({ date: attendanceRecords.workDate, present: sql<number>`count(*) filter (where ${attendanceRecords.checkInAt} is not null)::int`, late: sql<number>`count(*) filter (where ${attendanceRecords.lateMinutes} > 0)::int` })
+      .from(attendanceRecords)
+      .where(and(gte(attendanceRecords.workDate, days[0]!), lte(attendanceRecords.workDate, today), recScope, exempt.length ? notInArray(attendanceRecords.employeeId, exempt) : undefined))
+      .groupBy(attendanceRecords.workDate),
+    db
+      .select({ joiningDate: employees.joiningDate, exitDate: employees.exitDate })
+      .from(employees)
+      .where(and(empScope, exempt.length ? notInArray(employees.id, exempt) : undefined)),
+  ]);
   return days.map((d) => {
     const r = rows.find((x) => x.date === d);
     const headcount = staff.filter((s) => s.joiningDate <= d && (!s.exitDate || s.exitDate >= d)).length;

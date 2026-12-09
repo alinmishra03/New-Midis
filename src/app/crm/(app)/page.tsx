@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense, type ReactNode } from "react";
 import { Briefcase, CalendarOff, Clock, FileText, History, House, KeyRound, ListChecks, Settings, ShieldCheck, TriangleAlert, UserCheck, UserPlus, Users, Wallet } from "lucide-react";
 import { BarList, ColumnChart, SegmentedBar } from "@/components/crm/charts";
 import { CheckInCard, type CheckInState } from "@/components/crm/CheckInCard";
@@ -22,7 +23,7 @@ import {
   ViewAll,
   WelcomeCard,
 } from "@/components/crm/dashboard";
-import { ButtonLink, Card, CardBody, CardHeader, EmptyState, StatCard, StatusBadge } from "@/components/crm/ui";
+import { ButtonLink, Card, CardBody, CardHeader, EmptyState, Skeleton, StatCard, StatusBadge } from "@/components/crm/ui";
 import { can, getTeamEmployeeIds, requireViewer } from "@/crm/auth/dal";
 import { formatClock, formatDate, formatDateShort, shiftLabel, zonedMinutes } from "@/crm/lib/time";
 import { getTodayState } from "@/crm/services/attendance";
@@ -46,13 +47,12 @@ const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR",
 
 export default async function DashboardPage() {
   const viewer = await requireViewer();
-  const company = await getCompany();
+  const [company, teamIds] = await Promise.all([getCompany(), viewer.employee ? getTeamEmployeeIds(viewer.employee.id) : []]);
   const tz = company.timezone;
 
   const isAdmin = viewer.role.key === "super_admin";
   const isHR = !isAdmin && can(viewer, "employees.manage");
   const isFinance = can(viewer, "payroll.approve");
-  const teamIds = viewer.employee ? await getTeamEmployeeIds(viewer.employee.id) : [];
   const isManager = teamIds.length > 0 || viewer.role.key === "manager";
 
   const [personal, today, announcements, company30] = await Promise.all([
@@ -154,9 +154,23 @@ export default async function DashboardPage() {
       )}
 
       {/* ------------------------------------------------------- role views */}
-      {(isAdmin || isHR) && <CompanySection admin={isAdmin} />}
-      {isManager && <TeamSection />}
-      {isFinance && !isAdmin && <PayrollSection />}
+      {/* Each role section streams in on its own, so the greeting, check-in and personal
+          cards above don't wait for company-wide figures. */}
+      {(isAdmin || isHR) && (
+        <Suspense fallback={<CompanySkeleton admin={isAdmin} />}>
+          <CompanySection admin={isAdmin} />
+        </Suspense>
+      )}
+      {isManager && (
+        <Suspense fallback={<TeamSkeleton members={teamIds.length} />}>
+          <TeamSection />
+        </Suspense>
+      )}
+      {isFinance && !isAdmin && (
+        <Suspense fallback={<PayrollSkeleton />}>
+          <PayrollSection />
+        </Suspense>
+      )}
 
       {/* -------------------------------------------------- personal lists */}
       {personal && (
@@ -210,6 +224,173 @@ export default async function DashboardPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/* ---------------------------------------------------------- section loading */
+
+/*
+ * Placeholders for the role sections while their data streams in. Each one
+ * repeats its section's heading, grids and card shells at every breakpoint, with
+ * minimum heights taken from the section's usual content, so the cards below
+ * stay roughly where they are when the content arrives. Cards whose length
+ * depends on the data (lists, empty states) can still move the page a little.
+ */
+
+/** Wraps a section's placeholders and announces that it is loading. */
+function SectionLoading({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
+  return (
+    <DashboardSection id={id} title={title} description={description}>
+      <div role="status" aria-live="polite" aria-busy="true" className="space-y-4">
+        <span className="sr-only">Loading {title.toLowerCase()}…</span>
+        {children}
+      </div>
+    </DashboardSection>
+  );
+}
+
+/** Same box as a StatCard: label row, value, and the hint line when the card always has one. */
+function StatSkeleton({ icon = true, hint = false }: { icon?: boolean; hint?: boolean }) {
+  return (
+    <div className="rounded-xl border border-c-border bg-c-surface p-4 shadow-c">
+      <div className="flex min-h-10 items-start justify-between gap-3">
+        <Skeleton className="h-3.5 w-20 max-w-full" />
+        {icon && <Skeleton className="size-8 shrink-0 rounded-lg" />}
+      </div>
+      <Skeleton className="mt-3 h-6 w-14" />
+      {hint && <Skeleton className="mt-2 h-4 w-24 max-w-full" />}
+    </div>
+  );
+}
+
+/** Same shell as a Card with a CardHeader. `className` carries the card's usual height and column span. */
+function CardSkeleton({ className = "", description = false, children }: { className?: string; description?: boolean; children?: ReactNode }) {
+  return (
+    <div className={`flex flex-col overflow-hidden rounded-xl border border-c-border bg-c-surface shadow-c ${className}`}>
+      <div className="flex min-h-14 flex-col justify-center gap-1.5 border-b border-c-divider px-5 py-3">
+        <Skeleton className="h-4 w-32 max-w-full" />
+        {description && <Skeleton className="h-3.5 w-44 max-w-full" />}
+      </div>
+      {children ?? (
+        <div className="space-y-3 p-5">
+          {[88, 74, 60].map((w) => (
+            <Skeleton key={w} className="h-3.5" style={{ width: `${w}%` }} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Same grid and tile size as QuickLinks. */
+function QuickLinksSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div className="grid grid-cols-1 gap-2 p-4 min-[420px]:grid-cols-2 sm:grid-cols-3">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 rounded-lg border border-c-border px-3 py-2.5">
+          <Skeleton className="size-8 shrink-0 rounded-lg" />
+          <Skeleton className="h-3.5 flex-1" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CompanySkeleton({ admin }: { admin: boolean }) {
+  return (
+    <SectionLoading id="company-h" title={admin ? "Company overview" : "HR overview"} description="Today across MIDIS. Open any card for the details.">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <StatSkeleton key={i} />
+        ))}
+        <StatSkeleton hint />
+      </div>
+      {/* Attendance chart, HR action items */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <CardSkeleton description className="min-h-72 lg:col-span-2" />
+        <CardSkeleton className="min-h-60" />
+      </div>
+      {/* Departments, leave taken, then payroll (admin) or quick actions (HR) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <CardSkeleton className="min-h-88" />
+        <CardSkeleton description className="min-h-44" />
+        {admin ? (
+          <CardSkeleton className="min-h-44" />
+        ) : (
+          <CardSkeleton>
+            <QuickLinksSkeleton />
+          </CardSkeleton>
+        )}
+      </div>
+      {admin && (
+        <>
+          {/* Recruitment, user accounts, system activity (its entries wrap most in the narrow three-column layout) */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <CardSkeleton description className="min-h-44" />
+            <CardSkeleton className="min-h-96" />
+            <CardSkeleton className="min-h-130 lg:min-h-177 xl:min-h-138" />
+          </div>
+          {/* Administration */}
+          <CardSkeleton>
+            <QuickLinksSkeleton />
+          </CardSkeleton>
+        </>
+      )}
+    </SectionLoading>
+  );
+}
+
+/** `members` is the size of the viewer's team, already known to the page, so the roster placeholder has one row per person. */
+function TeamSkeleton({ members }: { members: number }) {
+  return (
+    <SectionLoading id="team-h" title="My team" description="Availability, approvals and progress for the people who report to you.">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatSkeleton />
+        <StatSkeleton hint />
+        <StatSkeleton />
+        <StatSkeleton />
+      </div>
+      {/* Team availability, pending approvals */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {members > 0 ? (
+          <CardSkeleton className="lg:col-span-2">
+            <div className="divide-y divide-c-divider">
+              {Array.from({ length: members }, (_, i) => (
+                <div key={i} className="flex h-14 items-center gap-3 px-5">
+                  <Skeleton className="size-[30px] shrink-0 rounded-full" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-3.5 w-32 max-w-full" />
+                    <Skeleton className="h-3 w-20 max-w-full" />
+                  </div>
+                  <Skeleton className="h-5 w-24 shrink-0 rounded-full" />
+                </div>
+              ))}
+            </div>
+          </CardSkeleton>
+        ) : (
+          <CardSkeleton className="min-h-60 lg:col-span-2" />
+        )}
+        <CardSkeleton className="min-h-64" />
+      </div>
+      {/* Task progress, performance reviews, attendance chart */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <CardSkeleton className="min-h-54" />
+        <CardSkeleton className="min-h-42" />
+        <CardSkeleton description className="min-h-64" />
+      </div>
+    </SectionLoading>
+  );
+}
+
+function PayrollSkeleton() {
+  return (
+    <SectionLoading id="payroll-h" title="Payroll" description="The latest payroll run.">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatSkeleton />
+        <StatSkeleton icon={false} hint />
+        <StatSkeleton icon={false} />
+      </div>
+    </SectionLoading>
   );
 }
 
@@ -344,12 +525,13 @@ async function CompanySection({ admin }: { admin: boolean }) {
 
 async function TeamSection() {
   const viewer = await requireViewer();
-  const team = await teamOverview(viewer);
-  if (!team) return null;
+  // The trend only needs the team's ids (the same memoised list teamOverview uses), so both load together.
+  const teamIds = viewer.employee ? await getTeamEmployeeIds(viewer.employee.id) : null;
+  const [team, trend] = await Promise.all([teamOverview(viewer), teamIds ? attendanceTrend(teamIds, 10) : null]);
+  if (!team || !trend) return null;
   const s = team.stats;
   const inOffice = team.roster.filter((r) => r.state === "in_office").length;
   const remote = team.roster.filter((r) => r.state === "remote").length;
-  const trend = await attendanceTrend(team.teamIds, 10);
 
   return (
     <DashboardSection id="team-h" title="My team" description="Availability, approvals and progress for the people who report to you.">
