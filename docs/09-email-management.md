@@ -109,8 +109,18 @@ Behaviour:
 - No secret configured → 503 and nothing is read. Missing, wrong or stale
   (older than five minutes) Svix signature → 401 and nothing is stored.
 - A verified event is stored once (`svix-id` is unique in `email_events`) and
-  matched to `email_messages.provider_message_id`. Events for emails the CRM
-  didn't send, or sent before this log existed, are acknowledged and dropped.
+  matched to `email_messages.provider_message_id`.
+- An event for an email this log has no record of is **not dropped**: it
+  creates a record labelled **External / Resend** (category `external`). That
+  covers emails sent directly through the Resend account (the Resend
+  dashboard, the API, or any other system using the same account or domain)
+  and CRM emails sent before this log existed, which can't be told apart
+  afterwards. Super Admins therefore see the recipient, sender and subject of
+  every email in the Resend account that raises a webhook event, not only the
+  CRM's own. Only that metadata is kept, never the body.
+- If Resend reports a CRM email a moment before the CRM has recorded its id,
+  the temporary External / Resend record is merged into the CRM's record, so
+  the email is listed once.
 - A status never moves backwards; a spam complaint is never overwritten.
 - The clicked link, IP address and user agent are not stored.
 - The dashboard shows delivered/bounced/opened/clicked as "—" until the first
