@@ -6,7 +6,8 @@ import { attendanceBreaks, attendanceRecords, companySettings, employees, leaveR
 import type { Viewer } from "@/crm/auth/dal";
 import { AppError } from "@/crm/lib/actions";
 import { audit } from "@/crm/lib/audit";
-import { addDays, isoWeekday, minutesFromHHMM, shiftLabel, todayIn, zonedDate, zonedMinutes, type ISODate } from "@/crm/lib/time";
+import { addDays, formatDate, isoWeekday, minutesFromHHMM, shiftLabel, todayIn, zonedDate, zonedMinutes, type ISODate } from "@/crm/lib/time";
+import { notifyAdmins } from "./admin-notifications";
 import { getCompany, getDefaultSchedule, getScheduleForEmployee, publicHolidaySet, type Schedule } from "./company";
 
 /**
@@ -199,6 +200,17 @@ export async function checkIn(viewer: Viewer, mode: "office" | "remote", note?: 
     entityId: emp.id,
     summary: `Checked in${mode === "remote" ? " remotely" : ""}${metrics.lateMinutes ? ` (${metrics.lateMinutes} min late)` : ""}`,
   });
+  if (metrics.lateMinutes > 0) {
+    notifyAdmins("attendance.late_check_in", {
+      entityType: "attendance",
+      entityId: emp.id,
+      actorUserId: viewer.userId,
+      headline: `${emp.fullName} checked in ${metrics.lateMinutes} min late`,
+      details: [["Employee", emp.fullName], ["Date", formatDate(today)], ["Late by", `${metrics.lateMinutes} minutes`], ["Mode", mode === "remote" ? "Remote" : "Office"]],
+      path: "/crm/attendance",
+      occurrence: today,
+    });
+  }
   return { late: metrics.lateMinutes };
 }
 

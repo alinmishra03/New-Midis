@@ -1,11 +1,13 @@
 import "server-only";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { after } from "next/server";
 import { db } from "@/crm/db";
 import { employees, leaveRequests, leaveTypes, rolePermissions, roles, users, wfhRequests } from "@/crm/db/schema";
+import { sendAfterResponse } from "@/crm/lib/after-response";
 import { audit } from "@/crm/lib/audit";
 import { emailLinkBase, passwordChangedEmail, requestDecisionEmail, requestSubmittedEmail, sendEmail, type RequestKind, type SendResult } from "@/crm/lib/email";
+import type { EmailLogMeta } from "@/crm/lib/email-log";
 import { formatDate, formatDateTime } from "@/crm/lib/time";
+import { deliverAdminNotification, notifyAdmins } from "./admin-notifications";
 import { getCompany } from "./company";
 import { managerUserId, userIdsWithPermission } from "./notifications";
 
@@ -35,22 +37,7 @@ import { managerUserId, userIdsWithPermission } from "./notifications";
 
 type Recipient = { userId: string; email: string; firstName: string };
 
-/** Runs an email job after the response; never throws into the caller. */
-export function sendAfterResponse(label: string, job: () => Promise<unknown>) {
-  const run = async () => {
-    try {
-      await job();
-    } catch (e) {
-      console.error(`[crm email] ${label} failed: ${e instanceof Error ? e.name : "error"}`);
-    }
-  };
-  try {
-    after(run);
-  } catch {
-    // Outside a request scope (scripts/tests): run detached.
-    void run();
-  }
-}
+export { sendAfterResponse };
 
 async function activeRecipients(userIds: (string | null | undefined)[]): Promise<Recipient[]> {
   const ids = [...new Set(userIds.filter((x): x is string => !!x))];
@@ -99,11 +86,38 @@ const portal = (path: string) => {
   return base ? `${base}${path}` : null;
 };
 
-async function deliver(event: string, entityType: string, entityId: string, actorUserId: string | null, items: { recipient: Recipient; content: { subject: string; text: string; html: string } }[]) {
+/**
+ * System alert (admin category "System"): Resend refused a workflow email, which
+ * usually means a sender/domain problem someone must fix. At most one alert per
+ * hour, and never raised for an admin notification, so it can't loop.
+ */
+export function alertEmailRejected(action: string) {
+  const hour = new Date().toISOString().slice(0, 13);
+  notifyAdmins("system.email_rejected", {
+    entityType: "email",
+    entityId: hour,
+    actorUserId: null,
+    headline: "Resend rejected a CRM email",
+    details: [["Email", action], ["When (UTC)", `${hour}:00`], ["Next step", "Open Email management and check the failed message's error."]],
+    path: "/crm/settings/email-management?status=failed",
+  });
+}
+
+type Trigger = Pick<EmailLogMeta, "category" | "module" | "action">;
+
+async function deliver(event: string, trigger: Trigger, entityType: string, entityId: string, actorUserId: string | null, items: { recipient: Recipient; content: { subject: string; text: string; html: string } }[]) {
   const results: SendResult[] = [];
   for (const { recipient, content } of items) {
-    results.push(await sendEmail({ to: recipient.email, ...content, idempotencyKey: `crm-${event}-${entityId}-${recipient.userId}` }));
+    results.push(
+      await sendEmail({
+        to: recipient.email,
+        ...content,
+        idempotencyKey: `crm-${event}-${entityId}-${recipient.userId}`,
+        log: { ...trigger, audience: "workflow", entityType, entityId, actorUserId },
+      }),
+    );
   }
+  if (results.some((r) => !r.ok && r.reason === "rejected")) alertEmailRejected(trigger.action);
   const sent = results.filter((r) => r.ok).length;
   const reasons: Record<string, number> = {};
   for (const r of results) if (!r.ok) reasons[r.reason] = (reasons[r.reason] ?? 0) + 1;
@@ -135,10 +149,15 @@ export async function emailPasswordChanged(userId: string, method: "reset" | "ch
     method,
     forgotLink: portal("/crm/forgot-password"),
   });
-  return deliver(`password-changed-${eventId}`, "user", userId, userId, [{ recipient, content }]);
+  return deliver(`password-changed-${eventId}`, { category: "account_security", module: "Account", action: "account.password_changed" }, "user", userId, userId, [{ recipient, content }]);
 }
 
 /* ---------------------------------------------------------- leave / WFH */
+
+const trigger = (kind: RequestKind, what: "submitted" | "approved" | "rejected"): Trigger =>
+  kind === "wfh"
+    ? { category: "wfh", module: "Work From Home", action: `wfh.${what}` }
+    : { category: what === "submitted" ? "leave_requests" : "leave_decisions", module: "Leave", action: `leave.${what}` };
 
 async function loadRequest(kind: RequestKind, id: string) {
   if (kind === "leave") {
@@ -170,17 +189,46 @@ export async function emailRequestSubmitted(kind: RequestKind, requestId: string
     link: portal(kind === "leave" ? "/crm/leave?tab=approvals" : "/crm/wfh?tab=approvals"),
     companyName: company.name,
   });
-  return deliver(`${kind}-submitted`, kind, requestId, applicantUserId, approvers.map((recipient) => ({ recipient, content })));
+  const outcome = await deliver(`${kind}-submitted`, trigger(kind, "submitted"), kind, requestId, applicantUserId, approvers.map((recipient) => ({ recipient, content })));
+  // Admin notification, minus anyone who just received the approver email. No reason text: it can be medical.
+  await deliverAdminNotification(kind === "leave" ? "leave.submitted" : "wfh.submitted", {
+    entityType: kind,
+    entityId: requestId,
+    actorUserId: applicantUserId,
+    headline: `${employeeName} requested ${kind === "leave" ? req.typeName || "leave" : "work from home"}`,
+    details: [["Employee", employeeName], ["Dates", dateRange(req.startDate, req.endDate, req.halfDay)], ["Days", req.days != null ? daysLabel(req.days) : null]],
+    path: kind === "leave" ? "/crm/leave?tab=approvals" : "/crm/wfh?tab=approvals",
+    excludeEmails: approvers.map((a) => a.email),
+  });
+  return outcome;
 }
 
 /** Approved / rejected → the employee who asked. */
 export async function emailRequestDecided(kind: RequestKind, requestId: string, approved: boolean, actorUserId: string) {
   const req = await loadRequest(kind, requestId);
   if (!req || req.status !== (approved ? "approved" : "rejected")) return { sent: 0, total: 0 };
-  const emp = await db.query.employees.findFirst({ where: eq(employees.id, req.employeeId), columns: { userId: true } });
+  const verb = approved ? "approved" : "rejected";
+  const emp = await db.query.employees.findFirst({ where: eq(employees.id, req.employeeId), columns: { userId: true, firstName: true, lastName: true } });
   const [recipient] = await activeRecipients([emp?.userId]);
-  if (!recipient) return deliver(`${kind}-${approved ? "approved" : "rejected"}`, kind, requestId, actorUserId, []);
   const approver = req.approverId ? await db.query.employees.findFirst({ where: eq(employees.userId, req.approverId), columns: { firstName: true, lastName: true } }) : null;
+  const approverName = approver ? `${approver.firstName} ${approver.lastName}`.trim() : "HR";
+  const employeeName = emp ? `${emp.firstName} ${emp.lastName}`.trim() : "An employee";
+  // Admin notification, minus the employee (who gets the decision email below). No decision comment.
+  const admins = () =>
+    deliverAdminNotification(`${kind}.${verb}`, {
+      entityType: kind,
+      entityId: requestId,
+      actorUserId,
+      headline: `${kind === "leave" ? req.typeName || "Leave" : "Work from home"} ${verb} for ${employeeName}`,
+      details: [["Employee", employeeName], ["Dates", dateRange(req.startDate, req.endDate, req.halfDay)], ["Days", req.days != null ? daysLabel(req.days) : null], [approved ? "Approved by" : "Rejected by", approverName]],
+      path: kind === "leave" ? "/crm/leave" : "/crm/wfh",
+      excludeEmails: [recipient?.email],
+    });
+  if (!recipient) {
+    const none = await deliver(`${kind}-${verb}`, trigger(kind, verb), kind, requestId, actorUserId, []);
+    await admins();
+    return none;
+  }
   const company = await getCompany();
   const content = requestDecisionEmail({
     kind,
@@ -189,10 +237,12 @@ export async function emailRequestDecided(kind: RequestKind, requestId: string, 
     typeName: req.typeName,
     dates: dateRange(req.startDate, req.endDate, req.halfDay),
     days: req.days != null ? daysLabel(req.days) : null,
-    approverName: approver ? `${approver.firstName} ${approver.lastName}`.trim() : "HR",
+    approverName,
     comment: req.decisionComment,
     link: portal(kind === "leave" ? "/crm/leave" : "/crm/wfh"),
     companyName: company.name,
   });
-  return deliver(`${kind}-${approved ? "approved" : "rejected"}`, kind, requestId, actorUserId, [{ recipient, content }]);
+  const outcome = await deliver(`${kind}-${verb}`, trigger(kind, verb), kind, requestId, actorUserId, [{ recipient, content }]);
+  await admins();
+  return outcome;
 }

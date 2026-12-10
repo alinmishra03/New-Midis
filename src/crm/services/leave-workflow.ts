@@ -8,6 +8,7 @@ import { audit } from "@/crm/lib/audit";
 import { storeUpload, type UploadInput } from "@/crm/lib/storage";
 import { addDays, formatDate, todayIn, type ISODate } from "@/crm/lib/time";
 import { ensureLeaveBalances, leaveYearFor } from "./accounts";
+import { employeeDisplayName, notifyAdmins } from "./admin-notifications";
 import { getCompany } from "./company";
 import { applyUsage, countLeaveDays, currentLeaveYear, getBalances } from "./leave";
 import { managerUserId, notify, userIdForEmployee, userIdsWithPermission } from "./notifications";
@@ -162,6 +163,18 @@ export async function cancelLeave(viewer: Viewer, id: string) {
   });
   if (!own) await notify([await userIdForEmployee(req.employeeId)], { type: "leave_updated", title: `HR cancelled your leave from ${formatDate(req.startDate)}`, link: "/crm/leave" });
   else if (req.status === "approved") await notify([await managerUserId(req.employeeId)], { type: "leave_updated", title: `${viewer.employee!.fullName} cancelled approved leave from ${formatDate(req.startDate)}`, link: "/crm/leave?tab=calendar" });
+  // Withdrawing a pending request isn't notified; cancelling APPROVED leave changes who is in.
+  if (req.status === "approved") {
+    const name = await employeeDisplayName(req.employeeId);
+    notifyAdmins("leave.cancelled", {
+      entityType: "leave",
+      entityId: id,
+      actorUserId: viewer.userId,
+      headline: `Approved leave cancelled for ${name}`,
+      details: [["Employee", name], ["Dates", `${formatDate(req.startDate)}${req.endDate !== req.startDate ? ` – ${formatDate(req.endDate)}` : ""}`], ["Cancelled by", own ? "The employee" : (viewer.employee?.fullName ?? viewer.email)]],
+      path: "/crm/leave?tab=calendar",
+    });
+  }
 }
 
 /** HR adjusts a balance (+/-) with a reason. */

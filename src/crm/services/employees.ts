@@ -10,6 +10,7 @@ import { audit } from "@/crm/lib/audit";
 import { isUuid } from "@/crm/lib/params";
 import { IMAGE_TYPES, storeUpload, type UploadInput } from "@/crm/lib/storage";
 import { shiftLabel, todayIn } from "@/crm/lib/time";
+import { employeeDisplayName, notifyAdmins } from "./admin-notifications";
 import { getCompany, getDefaultSchedule } from "./company";
 import { notify } from "./notifications";
 
@@ -390,6 +391,7 @@ export async function updateEmployee(viewer: Viewer, employeeId: string, input: 
     }
   }
 
+  let changedFields: string[] = [];
   await db.transaction(async (tx) => {
     await tx
       .update(employees)
@@ -414,7 +416,20 @@ export async function updateEmployee(viewer: Viewer, employeeId: string, input: 
       { actorUserId: viewer.userId, action: "employee.update", entityType: "employee", entityId: employeeId, summary: `Updated ${existing.firstName} ${existing.lastName}`, metadata: { fields: changed } },
       tx,
     );
+    changedFields = changed;
   });
+  // Field names only, never the values.
+  if (changedFields.length) {
+    notifyAdmins("employee.updated", {
+      entityType: "employee",
+      entityId: employeeId,
+      actorUserId: viewer.userId,
+      headline: `Employment record updated: ${existing.firstName} ${existing.lastName}`.trim(),
+      details: [["Employee", `${existing.firstName} ${existing.lastName}`.trim()], ["Fields changed", changedFields.join(", ")], ["Changed by", viewer.employee?.fullName ?? viewer.email]],
+      path: `/crm/employees/${employeeId}`,
+      occurrence: String(Date.now()),
+    });
+  }
   // A role change takes effect on the user's next request (permissions are read per request).
 }
 
@@ -424,6 +439,15 @@ export async function updateOwnPersonal(viewer: Viewer, input: z.infer<typeof pe
   if (!emp) throw new AppError("Your account isn't linked to an employee record.");
   await db.update(employees).set(input).where(eq(employees.id, emp.id));
   await audit({ actorUserId: viewer.userId, action: "employee.self_update", entityType: "employee", entityId: emp.id, summary: "Updated their personal details", metadata: { fields: Object.keys(input) } });
+  notifyAdmins("employee.personal_updated", {
+    entityType: "employee",
+    entityId: emp.id,
+    actorUserId: viewer.userId,
+    headline: `${emp.fullName} updated their personal details`,
+    details: [["Employee", emp.fullName], ["Fields submitted", Object.keys(input).join(", ")]],
+    path: `/crm/employees/${emp.id}`,
+    occurrence: String(Date.now()),
+  });
 }
 
 /** HR editing someone's personal details. */
@@ -435,6 +459,16 @@ export async function updatePersonal(viewer: Viewer, employeeId: string, input: 
   await audit({ actorUserId: viewer.userId, action: "employee.personal_update", entityType: "employee", entityId: employeeId, summary: "Updated personal details", metadata: { fields: Object.keys(input) } });
   const target = await db.query.employees.findFirst({ where: eq(employees.id, employeeId), columns: { userId: true } });
   await notify([target?.userId], { type: "profile_updated", title: "HR updated your personal details", link: "/crm/profile" });
+  const name = await employeeDisplayName(employeeId);
+  notifyAdmins("employee.personal_updated", {
+    entityType: "employee",
+    entityId: employeeId,
+    actorUserId: viewer.userId,
+    headline: `Personal details updated: ${name}`,
+    details: [["Employee", name], ["Fields submitted", Object.keys(input).join(", ")], ["Changed by", viewer.employee?.fullName ?? viewer.email]],
+    path: `/crm/employees/${employeeId}`,
+    occurrence: String(Date.now()),
+  });
 }
 
 export const accountEmailSchema = z.object({
@@ -496,6 +530,15 @@ export async function changeAccountEmail(viewer: Viewer, employeeId: string, new
       return links.length;
     });
     await notify([user.id], { type: "profile_updated", title: "Your sign-in email address was changed", body: `You now sign in with ${email}.`, link: "/crm/profile" });
+    notifyAdmins("user.email_changed", {
+      entityType: "user",
+      entityId: user.id,
+      actorUserId: viewer.userId,
+      headline: `Sign-in email changed: ${emp.firstName} ${emp.lastName}`.trim(),
+      details: [["Employee", `${emp.firstName} ${emp.lastName}`.trim()], ["Changed by", viewer.employee?.fullName ?? viewer.email]],
+      path: `/crm/employees/${emp.id}`,
+      occurrence: String(Date.now()),
+    });
     return { userId: user.id, status: user.status, linksRevoked: revoked };
   } catch (e) {
     if (isUniqueViolation(e)) throw new AppError("Another account already uses this email address.");
@@ -545,6 +588,15 @@ export async function deactivateEmployee(viewer: Viewer, employeeId: string, exi
     await audit({ actorUserId: viewer.userId, action: "employee.deactivate", entityType: "employee", entityId: employeeId, summary: `Deactivated ${emp.firstName} ${emp.lastName}`, metadata: { exitDate, reason } }, tx);
   });
   if (emp.userId) await deleteAllSessionsForUser(emp.userId);
+  notifyAdmins("employee.deactivated", {
+    entityType: "employee",
+    entityId: employeeId,
+    actorUserId: viewer.userId,
+    headline: `Employee deactivated: ${emp.firstName} ${emp.lastName}`.trim(),
+    details: [["Employee", `${emp.firstName} ${emp.lastName}`.trim()], ["Deactivated by", viewer.employee?.fullName ?? viewer.email]],
+    path: `/crm/employees/${employeeId}`,
+    occurrence: String(Date.now()),
+  });
 }
 
 export async function reactivateEmployee(viewer: Viewer, employeeId: string) {
@@ -568,6 +620,15 @@ export async function reactivateEmployee(viewer: Viewer, employeeId: string) {
       await tx.update(users).set({ status: u?.passwordHash ? "active" : "invited" }).where(eq(users.id, emp.userId));
     }
     await audit({ actorUserId: viewer.userId, action: "employee.reactivate", entityType: "employee", entityId: employeeId, summary: `Reactivated ${emp.firstName} ${emp.lastName}` }, tx);
+  });
+  notifyAdmins("employee.reactivated", {
+    entityType: "employee",
+    entityId: employeeId,
+    actorUserId: viewer.userId,
+    headline: `Employee reactivated: ${emp.firstName} ${emp.lastName}`.trim(),
+    details: [["Employee", `${emp.firstName} ${emp.lastName}`.trim()], ["Reactivated by", viewer.employee?.fullName ?? viewer.email]],
+    path: `/crm/employees/${employeeId}`,
+    occurrence: String(Date.now()),
   });
 }
 
