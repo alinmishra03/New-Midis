@@ -7,6 +7,7 @@ import { AppError } from "@/crm/lib/actions";
 import { audit } from "@/crm/lib/audit";
 import { isUuid } from "@/crm/lib/params";
 import { deleteStored, storeUpload, type UploadInput } from "@/crm/lib/storage";
+import { employeeDisplayName, notifyAdmins } from "./admin-notifications";
 import { notify, userIdForEmployee } from "./notifications";
 
 /**
@@ -117,6 +118,15 @@ export async function uploadDocument(
   if (input.employeeId && !self && input.visibility !== "hr_only") {
     await notify([await userIdForEmployee(input.employeeId)], { type: "document_added", title: `HR added a document: ${input.title}`, link: "/crm/documents" });
   }
+  // HR-only documents are announced without their title.
+  notifyAdmins("document.uploaded", {
+    entityType: "document",
+    entityId: doc.id,
+    actorUserId: viewer.userId,
+    headline: input.employeeId ? `Document uploaded for ${await employeeDisplayName(input.employeeId)}` : "Company document uploaded",
+    details: [["Title", input.visibility === "hr_only" ? "(HR-only document)" : input.title], ["Category", input.category], ["Uploaded by", viewer.employee?.fullName ?? viewer.email]],
+    path: "/crm/documents",
+  });
   return doc;
 }
 
@@ -133,4 +143,12 @@ export async function deleteDocument(viewer: Viewer, id: string) {
     await audit({ actorUserId: viewer.userId, action: "document.delete", entityType: "document", entityId: id, summary: `Deleted “${doc.title}”` }, tx);
   });
   if (file) await deleteStored(file.storageKey).catch(() => undefined);
+  notifyAdmins("document.deleted", {
+    entityType: "document",
+    entityId: id,
+    actorUserId: viewer.userId,
+    headline: doc.employeeId ? `Document deleted for ${await employeeDisplayName(doc.employeeId)}` : "Company document deleted",
+    details: [["Title", doc.visibility === "hr_only" ? "(HR-only document)" : doc.title], ["Category", doc.category], ["Deleted by", viewer.employee?.fullName ?? viewer.email]],
+    path: "/crm/documents",
+  });
 }

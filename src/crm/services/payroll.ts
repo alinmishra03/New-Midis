@@ -7,6 +7,7 @@ import { AppError } from "@/crm/lib/actions";
 import { audit } from "@/crm/lib/audit";
 import { addDays, endOfMonth, isoWeekday, type ISODate } from "@/crm/lib/time";
 import { getCompany, getDefaultSchedule, publicHolidaySet } from "./company";
+import { employeeDisplayName, notifyAdmins } from "./admin-notifications";
 import { notify, userIdsWithPermission } from "./notifications";
 
 /*
@@ -98,6 +99,14 @@ export async function addAdjustment(viewer: Viewer, input: { employeeId: string;
   const [row] = await db.insert(payrollAdjustments).values({ ...input, createdById: viewer.userId }).returning();
   await audit({ actorUserId: viewer.userId, action: "payroll.adjustment_add", entityType: "payroll_adjustment", entityId: row!.id, summary: `Added a ${input.type} “${input.label}” for ${input.month}/${input.year} (needs approval)` });
   await notify((await userIdsWithPermission("payroll.approve")).filter((u) => u !== viewer.userId), { type: "payroll", title: `A payroll ${input.type} needs approval`, body: input.label, link: "/crm/payroll?tab=adjustments" });
+  notifyAdmins("payroll.adjustment_submitted", {
+    entityType: "payroll_adjustment",
+    entityId: row!.id,
+    actorUserId: viewer.userId,
+    headline: `A payroll ${input.type} needs approval`,
+    details: [["Employee", await employeeDisplayName(input.employeeId)], ["Type", input.type], ["Pay month", `${input.month}/${input.year}`], ["Added by", viewer.employee?.fullName ?? viewer.email]],
+    path: "/crm/payroll?tab=adjustments",
+  });
 }
 
 export async function decideAdjustment(viewer: Viewer, id: string, approve: boolean) {
@@ -265,6 +274,14 @@ export async function approveRun(viewer: Viewer, runId: string) {
     .where(eq(payslips.runId, runId));
   const label = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(run.year, run.month - 1, 1)));
   await notify(recipients.map((r) => r.userId), { type: "payslip", title: `Your payslip for ${label} is ready`, link: "/crm/payroll" });
+  notifyAdmins("payroll.run_approved", {
+    entityType: "payroll_run",
+    entityId: runId,
+    actorUserId: viewer.userId,
+    headline: `Payroll approved for ${label}`,
+    details: [["Pay month", label], ["Payslips", String(n)], ["Approved by", viewer.employee?.fullName ?? viewer.email]],
+    path: `/crm/payroll/runs/${runId}`,
+  });
 }
 
 export async function markRunPaid(viewer: Viewer, runId: string) {
@@ -272,6 +289,14 @@ export async function markRunPaid(viewer: Viewer, runId: string) {
   const [row] = await db.update(payrollRuns).set({ status: "paid", paidAt: new Date() }).where(and(eq(payrollRuns.id, runId), eq(payrollRuns.status, "approved"))).returning();
   if (!row) throw new AppError("Only approved runs can be marked paid.");
   await audit({ actorUserId: viewer.userId, action: "payroll.run_paid", entityType: "payroll_run", entityId: runId, summary: `Marked payroll for ${row.month}/${row.year} as paid` });
+  notifyAdmins("payroll.run_paid", {
+    entityType: "payroll_run",
+    entityId: runId,
+    actorUserId: viewer.userId,
+    headline: `Payroll marked paid for ${row.month}/${row.year}`,
+    details: [["Pay month", `${row.month}/${row.year}`], ["Marked paid by", viewer.employee?.fullName ?? viewer.email]],
+    path: `/crm/payroll/runs/${runId}`,
+  });
 }
 
 export async function getRun(viewer: Viewer, runId: string) {

@@ -1250,3 +1250,175 @@ export const sheetSyncAliases = pgTable(
   },
   (t) => [uniqueIndex("sheet_sync_aliases_uq").on(t.kind, t.alias)],
 );
+
+/* ========================================================================== */
+/* Email activity (Settings → Email management) and admin notifications       */
+/* ========================================================================== */
+
+/**
+ * Where a message stands. `accepted` means only that Resend's API took the
+ * message — it is NOT proof of delivery. The delivery values (delivered,
+ * delivery_delayed, bounced, complained) are written exclusively from verified
+ * Resend webhook events, which are a later phase.
+ */
+export const emailDeliveryStatus = pgEnum("email_delivery_status", [
+  "pending",
+  "accepted",
+  "delivered",
+  "delivery_delayed",
+  "bounced",
+  "complained",
+  "failed",
+  "suppressed",
+  "scheduled",
+  "canceled",
+]);
+/** workflow = to the employee/approver concerned; admin = configured admin notification; test = Super Admin test. */
+/** external = found in the Resend account but not sent by a CRM event recorded here. */
+export const emailAudience = pgEnum("email_audience", ["workflow", "admin", "test", "external"]);
+/** resend_api = a status seen while synchronising with Resend's list of sent emails. */
+export const emailEventSource = pgEnum("email_event_source", ["crm", "resend_webhook", "resend_api"]);
+
+/**
+ * One row per email the CRM hands (or tries to hand) to Resend. Written by
+ * crm/lib/email-log.ts from inside sendEmail(), the only function that talks
+ * to Resend. Never holds the message body, attachments, links or tokens.
+ */
+export const emailMessages = pgTable(
+  "email_messages",
+  {
+    id: id(),
+    provider: text("provider").notNull().default("resend"),
+    /** Resend's email id, once the API has accepted the message. Webhook events are matched on it. */
+    providerMessageId: text("provider_message_id"),
+    category: text("category").notNull(),
+    audience: emailAudience("audience").notNull(),
+    /** The CRM module and action that triggered the email, e.g. "Leave" / "leave.submitted". */
+    module: text("module").notNull(),
+    action: text("action").notNull(),
+    /** The originating CRM record, e.g. ("leave", <leave request id>). */
+    entityType: text("entity_type"),
+    entityId: text("entity_id"),
+    actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    /** The address actually handed to Resend. */
+    recipient: text("recipient").notNull(),
+    /** Outside production mail is redirected to the test mailbox: the address it was meant for. */
+    intendedRecipient: text("intended_recipient"),
+    subject: text("subject").notNull(),
+    status: emailDeliveryStatus("status").notNull().default("pending"),
+    errorReason: text("error_reason"),
+    errorMessage: text("error_message"),
+    httpStatus: integer("http_status"),
+    /** The Resend Idempotency-Key. Unique, so one CRM event + recipient is one row however often it is retried. */
+    idempotencyKey: text("idempotency_key"),
+    attempts: integer("attempts").notNull().default(1),
+    environment: text("environment").notNull(),
+    acceptedAt: ts("accepted_at"),
+    deliveredAt: ts("delivered_at"),
+    bouncedAt: ts("bounced_at"),
+    complainedAt: ts("complained_at"),
+    firstOpenedAt: ts("first_opened_at"),
+    firstClickedAt: ts("first_clicked_at"),
+    openCount: integer("open_count").notNull().default(0),
+    clickCount: integer("click_count").notNull().default(0),
+    lastEventAt: ts("last_event_at"),
+    /** The From header as Resend reports it (synchronised or from a webhook); null until then. */
+    sender: text("sender"),
+    /** Resend's own latest event name for the email ("delivered", "opened", …), as last seen. */
+    lastEvent: text("last_event"),
+    scheduledAt: ts("scheduled_at"),
+    /** When this row was last compared with Resend's list of sent emails. */
+    syncedAt: ts("synced_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("email_messages_provider_id_uq").on(t.providerMessageId),
+    uniqueIndex("email_messages_idempotency_uq").on(t.idempotencyKey),
+    index("email_messages_created_idx").on(t.createdAt),
+    index("email_messages_status_idx").on(t.status, t.createdAt),
+    index("email_messages_category_idx").on(t.category, t.createdAt),
+    index("email_messages_recipient_idx").on(t.recipient),
+    index("email_messages_entity_idx").on(t.entityType, t.entityId),
+  ],
+);
+
+/**
+ * Append-only history of a message: the CRM's own send attempts now, and
+ * Resend's delivery events once the webhook is verified and connected.
+ * `providerEventId` (the webhook's svix-id) is unique so a redelivered event is
+ * stored once.
+ */
+export const emailEvents = pgTable(
+  "email_events",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    emailId: uuid("email_id")
+      .notNull()
+      .references(() => emailMessages.id, { onDelete: "cascade" }),
+    /** crm.queued | crm.accepted | crm.failed | crm.retry | crm.duplicate_suppressed, later email.delivered etc. */
+    type: text("type").notNull(),
+    source: emailEventSource("source").notNull().default("crm"),
+    providerEventId: text("provider_event_id"),
+    occurredAt: ts("occurred_at").notNull().defaultNow(),
+    /** Small, non-sensitive facts only (HTTP status, error type). Never bodies, keys or tokens. */
+    detail: jsonb("detail").$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("email_events_email_idx").on(t.emailId, t.occurredAt), uniqueIndex("email_events_provider_event_uq").on(t.providerEventId)],
+);
+
+/**
+ * Progress of the synchronisation with Resend's list of sent emails (one row,
+ * id "resend"). Cursors are Resend email ids, never credentials.
+ */
+export const emailSyncState = pgTable("email_sync_state", {
+  id: text("id").primaryKey(),
+  lastAttemptAt: ts("last_attempt_at"),
+  lastSuccessAt: ts("last_success_at"),
+  lastError: text("last_error"),
+  /** Oldest email reached while walking back through the account's history. */
+  backfillCursor: text("backfill_cursor"),
+  backfillComplete: boolean("backfill_complete").notNull().default(false),
+  /** Where a pass over the newest emails stopped when it ran out of time, to be resumed. */
+  headResumeCursor: text("head_resume_cursor"),
+  importedTotal: integer("imported_total").notNull().default(0),
+  updatedAt: updatedAt(),
+});
+
+/** Per-category switch for admin notifications. No row = enabled (the default). Keys: crm/lib/email-categories.ts. */
+export const adminNotificationCategories = pgTable("admin_notification_categories", {
+  key: text("key").primaryKey(),
+  enabled: boolean("enabled").notNull().default(true),
+  updatedById: uuid("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: updatedAt(),
+});
+
+/** Addresses a Super Admin has chosen to receive admin notifications. They need not be CRM users. */
+export const adminNotificationRecipients = pgTable(
+  "admin_notification_recipients",
+  {
+    id: id(),
+    /** Trimmed and lower-cased before it is stored. */
+    email: text("email").notNull(),
+    name: text("name"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("admin_notification_recipients_email_uq").on(t.email)],
+);
+
+/** Which categories each recipient receives. */
+export const adminNotificationSubscriptions = pgTable(
+  "admin_notification_subscriptions",
+  {
+    recipientId: uuid("recipient_id")
+      .notNull()
+      .references(() => adminNotificationRecipients.id, { onDelete: "cascade" }),
+    category: text("category").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.recipientId, t.category] }), index("admin_notification_subscriptions_category_idx").on(t.category)],
+);

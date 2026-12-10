@@ -13,6 +13,7 @@ import { audit } from "@/crm/lib/audit";
 import { parseCsv, toCsv } from "@/crm/lib/csv";
 import { fileFrom, uploadFrom } from "@/crm/lib/storage";
 import { emailAccessLink } from "@/crm/services/account-emails";
+import { notifyAdmins } from "@/crm/services/admin-notifications";
 import { AccountError, createEmployeeWithAccount } from "@/crm/services/accounts";
 import {
   accountEmailSchema,
@@ -56,6 +57,14 @@ export async function createEmployeeAction(_prev: ActionState, fd: FormData): Pr
       await db.update(employees).set({ skills: input.skills, bio: input.bio }).where(eq(employees.id, created.employeeId));
       // The account is committed; the invitation email is best-effort and can't undo it.
       const mail = await emailAccessLink(created.userId, "invite", created.invite.token, viewer.userId);
+      notifyAdmins("employee.created", {
+        entityType: "employee",
+        entityId: created.employeeId,
+        actorUserId: viewer.userId,
+        headline: `New employee account: ${input.firstName} ${input.lastName}`.trim(),
+        details: [["Employee", `${input.firstName} ${input.lastName} (${created.employeeCode})`], ["Role", input.roleKey], ["Created by", viewer.employee?.fullName ?? viewer.email], ["Invitation email", mail.ok ? "Accepted by the email service" : "Not sent"]],
+        path: `/crm/employees/${created.employeeId}`,
+      });
       await setFlash(
         mail.ok
           ? "Employee created and their invitation email has been sent (link valid 7 days)."
@@ -264,6 +273,18 @@ export async function importEmployeesAction(_prev: ActionState, fd: FormData): P
     }
 
     await audit({ actorUserId: viewer.userId, action: "employee.import", entityType: "employee", summary: `Imported ${created} employee${created === 1 ? "" : "s"} from CSV`, metadata: { rows: rows.length - 1, created } });
+    // One summary for the whole file, not one email per row.
+    if (created > 0) {
+      const batch = String(Date.now());
+      notifyAdmins("employee.created", {
+        entityType: "employee_import",
+        entityId: batch,
+        actorUserId: viewer.userId,
+        headline: `${created} employee account${created === 1 ? "" : "s"} created by CSV import`,
+        details: [["Rows in file", String(rows.length - 1)], ["Accounts created", String(created)], ["Imported by", viewer.employee?.fullName ?? viewer.email]],
+        path: "/crm/employees",
+      });
+    }
     return ok(`${created} of ${rows.length - 1} rows imported. Download the results for activation links.`, { csv: toCsv(results), created: String(created) });
   });
 }
