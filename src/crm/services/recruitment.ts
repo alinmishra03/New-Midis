@@ -6,9 +6,10 @@ import { can, ForbiddenError, type Viewer } from "@/crm/auth/dal";
 import { AppError } from "@/crm/lib/actions";
 import { audit } from "@/crm/lib/audit";
 import { storeUpload, type UploadInput } from "@/crm/lib/storage";
-import { addDays, formatDateTime, todayIn, zonedToInstant, type ISODate } from "@/crm/lib/time";
+import { addDays, formatDate, formatDateTime, todayIn, zonedToInstant, type ISODate } from "@/crm/lib/time";
 import { AccountError, createEmployeeWithAccount } from "./accounts";
 import { getCompany } from "./company";
+import { employeeDisplayName, notifyAdmins } from "./admin-notifications";
 import { notify, userIdForEmployee } from "./notifications";
 
 function requireRecruiter(viewer: Viewer) {
@@ -77,10 +78,19 @@ export async function addCandidate(viewer: Viewer, input: { jobId: string; fullN
   if (!job) throw new AppError("Job not found.");
   const dup = await db.query.candidates.findFirst({ where: and(eq(candidates.jobId, input.jobId), eq(candidates.email, input.email)) });
   if (dup) throw new AppError("This candidate has already applied for this job.");
-  await db.transaction(async (tx) => {
+  const candidateId = await db.transaction(async (tx) => {
     const resume = input.resume ? await storeUpload(input.resume, viewer.userId, { tx, allowed: ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"] }) : null;
     const [c] = await tx.insert(candidates).values({ jobId: input.jobId, fullName: input.fullName, email: input.email, phone: input.phone, source: input.source, notes: input.notes, resumeFileId: resume?.id ?? null }).returning();
     await audit({ actorUserId: viewer.userId, action: "candidate.add", entityType: "candidate", entityId: c!.id, summary: `Added candidate ${input.fullName} for “${job.title}”` }, tx);
+    return c!.id;
+  });
+  notifyAdmins("candidate.added", {
+    entityType: "candidate",
+    entityId: candidateId,
+    actorUserId: viewer.userId,
+    headline: `New candidate for ${job.title}: ${input.fullName}`,
+    details: [["Candidate", input.fullName], ["Job", job.title], ["Source", input.source], ["Added by", viewer.employee?.fullName ?? viewer.email]],
+    path: `/crm/recruitment/jobs/${job.id}`,
   });
 }
 
@@ -106,6 +116,14 @@ export async function scheduleInterview(viewer: Viewer, input: { candidateId: st
   if (c.stage === "applied" || c.stage === "screening") await db.update(candidates).set({ stage: "interview" }).where(eq(candidates.id, c.id));
   await audit({ actorUserId: viewer.userId, action: "interview.schedule", entityType: "candidate", entityId: c.id, summary: `Scheduled an interview with ${c.fullName} for ${formatDateTime(scheduledAt, company.timezone)}` });
   await notify([await userIdForEmployee(input.interviewerId)], { type: "interview", title: `You're interviewing ${c.fullName}`, body: formatDateTime(scheduledAt, company.timezone), link: `/crm/recruitment/interviews/${iv!.id}` });
+  notifyAdmins("interview.scheduled", {
+    entityType: "interview",
+    entityId: iv!.id,
+    actorUserId: viewer.userId,
+    headline: `Interview scheduled with ${c.fullName}`,
+    details: [["Candidate", c.fullName], ["When", formatDateTime(scheduledAt, company.timezone)], ["Interviewer", await employeeDisplayName(input.interviewerId)], ["Mode", input.mode]],
+    path: `/crm/recruitment/interviews/${iv!.id}`,
+  });
 }
 
 /** An interview for its interviewer or a recruiter. */
@@ -244,5 +262,14 @@ export async function hireCandidate(viewer: Viewer, candidateId: string, input: 
   // Close the opening once all positions are filled.
   const [{ n } = { n: 0 }] = await db.select({ n: count() }).from(candidates).where(and(eq(candidates.jobId, job.id), eq(candidates.stage, "hired")));
   if (n >= job.positions) await db.update(jobOpenings).set({ status: "closed" }).where(eq(jobOpenings.id, job.id));
+  // One event for both the Recruitment and Onboarding categories: one email per recipient.
+  notifyAdmins("candidate.hired", {
+    entityType: "employee",
+    entityId: created.employeeId,
+    actorUserId: viewer.userId,
+    headline: `${c.fullName} hired for ${job.title}`,
+    details: [["Employee", `${c.fullName} (${created.employeeCode})`], ["Job", job.title], ["Joining date", formatDate(input.joiningDate)], ["Hired by", viewer.employee?.fullName ?? viewer.email]],
+    path: `/crm/employees/${created.employeeId}`,
+  });
   return created;
 }

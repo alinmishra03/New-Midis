@@ -22,7 +22,8 @@
     "loadtest:preflight": "tsx --conditions=react-server scripts/loadtest/local-preflight.ts",
     "loadtest:generate": "tsx --conditions=react-server scripts/loadtest/generate.ts",
     "loadtest:sessions": "tsx --conditions=react-server scripts/loadtest/sessions.ts",
-    "loadtest:cleanup": "tsx --conditions=react-server scripts/loadtest/cleanup.ts"
+    "loadtest:cleanup": "tsx --conditions=react-server scripts/loadtest/cleanup.ts",
+    "crm:test-email": "tsx --conditions=react-server scripts/crm/test-email-management.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.17",

@@ -7,6 +7,7 @@ import { issueToken, type TokenType } from "@/crm/auth/tokens";
 import { audit } from "@/crm/lib/audit";
 import { emailTokenLink, invitationEmail, passwordResetEmail, sendEmail, type SendResult } from "@/crm/lib/email";
 import { getCompany } from "./company";
+import { alertEmailRejected } from "./workflow-emails";
 
 /**
  * Account emails: activation (invite) and password-reset links.
@@ -31,7 +32,15 @@ export async function emailAccessLink(userId: string, type: TokenType, token: st
     if (!user || user.status === "disabled") return { ok: false, reason: "invalid_recipient", message: "This account can't receive email." };
     const content = (type === "invite" ? invitationEmail : passwordResetEmail)({ firstName: emp?.firstName || "there", link, companyName: company.name });
     // One email per token: retries of the same request can't send duplicates.
-    const result = await sendEmail({ to: user.email, ...content, idempotencyKey: `crm-${type}-${hashToken(token).slice(0, 32)}` });
+    const result = await sendEmail({
+      to: user.email,
+      ...content,
+      idempotencyKey: `crm-${type}-${hashToken(token).slice(0, 32)}`,
+      log: type === "invite"
+        ? { category: "onboarding", audience: "workflow", module: "Employees", action: "account.invite", entityType: "user", entityId: userId, actorUserId }
+        : { category: "account_security", audience: "workflow", module: "Account", action: "account.password_reset", entityType: "user", entityId: userId, actorUserId },
+    });
+    if (!result.ok && result.reason === "rejected") alertEmailRejected(type === "invite" ? "account.invite" : "account.password_reset");
     await audit({
       actorUserId,
       action: result.ok ? (type === "invite" ? "email.invite_sent" : "email.reset_sent") : "email.not_sent",

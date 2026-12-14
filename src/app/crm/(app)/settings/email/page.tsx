@@ -5,6 +5,7 @@ import { SettingsNav } from "@/components/crm/SettingsNav";
 import { Badge, Card, CardBody, CardHeader, PageHeader } from "@/components/crm/ui";
 import { can, requireViewer } from "@/crm/auth/dal";
 import { EXPECTED_FROM, EXPECTED_REPLY_TO, emailStatus } from "@/crm/lib/email";
+import { webhookConfigured } from "@/crm/lib/resend-webhook";
 
 export const metadata: Metadata = { title: "Email" };
 
@@ -38,6 +39,7 @@ export default async function EmailSettingsPage() {
               {row("API key (RESEND_API_KEY)", status.problems.some((p) => p.startsWith("RESEND_API_KEY")) ? <Badge tone="danger">Missing or invalid</Badge> : <Badge tone="success">Set (hidden)</Badge>)}
               {row("Sender (EMAIL_FROM)", status.from === EXPECTED_FROM ? EXPECTED_FROM : <Badge tone="danger">{status.from ? "Not the expected sender" : "Missing"}</Badge>)}
               {row("Reply-to (EMAIL_REPLY_TO)", status.replyTo?.toLowerCase() === EXPECTED_REPLY_TO ? EXPECTED_REPLY_TO : <Badge tone="danger">{status.replyTo ? "Not the expected address" : "Missing"}</Badge>)}
+              {row("Webhook secret (RESEND_WEBHOOK_SECRET)", webhookConfigured() ? <Badge tone="success">Set (hidden)</Badge> : <Badge tone="warning">Not set: delivery events are refused</Badge>)}
             </dl>
             {status.problems.length > 0 && (
               <ul className="mt-3 list-disc space-y-1 pl-5 text-ui text-c-danger">
@@ -53,7 +55,7 @@ export default async function EmailSettingsPage() {
           <CardHeader title="Send a test email" description="Goes only to the reply-to mailbox above. You can't choose another recipient." />
           <CardBody>
             <p className="mb-4 text-ui text-c-muted">
-              Emails sent by the portal: account invitations, password reset links (from HR and from &ldquo;Forgot password&rdquo;), password-changed confirmations, and leave and work-from-home requests (to approvers) and decisions (to the employee). Other in-app notifications are not emailed.
+              Emails sent by the portal: account invitations, password reset links (from HR and from &ldquo;Forgot password&rdquo;), password-changed confirmations, and leave and work-from-home requests (to approvers) and decisions (to the employee). Other in-app notifications are not emailed to employees. Every email is listed under Email management, where you can also choose addresses for admin notifications.
             </p>
             <TestEmailButton disabled={!status.configured} />
           </CardBody>

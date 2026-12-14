@@ -1,4 +1,5 @@
 import "server-only";
+import { closeEmailLog, openEmailLog, type EmailLogEntry, type EmailLogMeta } from "./email-log";
 
 /**
  * Transactional email through Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email).
@@ -10,6 +11,8 @@ import "server-only";
  *   EMAIL_REPLY_TO   — must be connect@midis.in; also the ONLY recipient of the Super Admin test email
  *
  * Safety rules
+ * - sendEmail() is the ONLY function that calls Resend, and it records every
+ *   message in the email activity log (Settings → Email management).
  * - sendEmail() never throws. Callers send AFTER their database work has
  *   committed and treat delivery as best-effort, so an email problem can never
  *   undo or half-complete an account, invitation or password reset.
@@ -29,8 +32,8 @@ export const EXPECTED_FROM = "MIDIS CRM <connect@midis.in>";
 export const EXPECTED_REPLY_TO = "connect@midis.in";
 const SENDING_DOMAIN = "midis.in";
 
-const EMAIL_RE = /^[^\s@<>()",;:]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
-const RESERVED_RE = /@(?:[^@]*\.)?(?:example\.(?:com|org|net)|example|invalid|test|localhost)$|\.(?:invalid|test|localhost|example)$/i;
+export const EMAIL_RE = /^[^\s@<>()",;:]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
+export const RESERVED_RE = /@(?:[^@]*\.)?(?:example\.(?:com|org|net)|example|invalid|test|localhost)$|\.(?:invalid|test|localhost|example)$/i;
 
 export type EmailConfig = { apiKey: string; from: string; replyTo: string };
 export type EmailStatus = {
@@ -44,7 +47,7 @@ export type EmailStatus = {
   deliveryPolicy: string;
 };
 export type SendResult =
-  | { ok: true; id: string; redirected?: boolean }
+  | { ok: true; id: string; redirected?: boolean; /** Already accepted earlier for this exact event and recipient: not sent again. */ deduplicated?: boolean }
   | { ok: false; reason: "not_configured" | "suppressed" | "invalid_recipient" | "rejected" | "unavailable"; message: string };
 
 export function environment(): EmailStatus["environment"] {
@@ -105,21 +108,13 @@ export function emailTokenLink(token: string): string | null {
   return base ? `${base}/crm/set-password?token=${encodeURIComponent(token)}` : null;
 }
 
-/** Deliver one message. Never throws; returns a safe result for the caller to act on. */
-export async function sendEmail(msg: { to: string; subject: string; text: string; html: string; idempotencyKey?: string }): Promise<SendResult> {
+type Transmitted =
+  | { ok: true; id: string; httpStatus: number }
+  | { ok: false; reason: "rejected" | "unavailable"; message: string; httpStatus: number | null; providerError: string | null };
+
+/** The one place the CRM calls Resend. Never throws. */
+async function transmit(config: EmailConfig, m: { to: string; subject: string; text: string; html: string; idempotencyKey?: string }): Promise<Transmitted> {
   try {
-    const { config } = readConfig();
-    if (!config) return { ok: false, reason: "not_configured", message: "Email isn't configured." };
-    const original = msg.to.trim().toLowerCase();
-    if (!EMAIL_RE.test(original)) return { ok: false, reason: "invalid_recipient", message: "That email address isn't valid." };
-    // Not production: the message goes to the test mailbox INSTEAD of its recipient (never in addition).
-    const redirected = environment() !== "production" && original !== config.replyTo;
-    if (!redirected && RESERVED_RE.test(original)) return { ok: false, reason: "suppressed", message: "Test/reserved address; not emailed." };
-    const to = redirected ? config.replyTo : original;
-    const subject = redirected ? `[Preview] ${msg.subject}` : msg.subject;
-    const note = "Preview copy: in production this email goes to the employee or approver concerned. It was redirected to the test mailbox.";
-    const text = redirected ? `${note}\n\n${msg.text}` : msg.text;
-    const html = redirected ? msg.html.replace(/<body([^>]*)>/, `<body$1><p style="margin:0;padding:10px 16px;background:#fef3c7;font:13px Arial,sans-serif;color:#78350f">${note}</p>`) : msg.html;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     let res: Response;
@@ -129,9 +124,9 @@ export async function sendEmail(msg: { to: string; subject: string; text: string
         headers: {
           Authorization: `Bearer ${config.apiKey}`,
           "Content-Type": "application/json",
-          ...(msg.idempotencyKey ? { "Idempotency-Key": msg.idempotencyKey.slice(0, 256) } : {}),
+          ...(m.idempotencyKey ? { "Idempotency-Key": m.idempotencyKey } : {}),
         },
-        body: JSON.stringify({ from: config.from, to: [to], reply_to: config.replyTo, subject, text, html }),
+        body: JSON.stringify({ from: config.from, to: [m.to], reply_to: config.replyTo, subject: m.subject, text: m.text, html: m.html }),
         signal: controller.signal,
         cache: "no-store",
       });
@@ -144,16 +139,80 @@ export async function sendEmail(msg: { to: string; subject: string; text: string
     } catch {
       body = {};
     }
-    if (res.ok && typeof body.id === "string") return redirected ? { ok: true, id: body.id, redirected } : { ok: true, id: body.id };
+    if (res.ok && typeof body.id === "string") return { ok: true, id: body.id, httpStatus: res.status };
     // Resend error bodies carry a type name and a message; neither contains our key. Log type + status only.
     const name = typeof body.name === "string" ? body.name.slice(0, 60) : "unknown_error";
     console.error(`[crm email] Resend rejected the message: HTTP ${res.status} ${name}`);
-    if (res.status === 429 || res.status >= 500) return { ok: false, reason: "unavailable", message: "The email service is temporarily unavailable." };
-    return { ok: false, reason: "rejected", message: `The email service rejected the message (${name}).` };
+    if (res.status === 429 || res.status >= 500) return { ok: false, reason: "unavailable", message: "The email service is temporarily unavailable.", httpStatus: res.status, providerError: name };
+    return { ok: false, reason: "rejected", message: `The email service rejected the message (${name}).`, httpStatus: res.status, providerError: name };
   } catch (e) {
     const aborted = (e as { name?: string })?.name === "AbortError";
     console.error(`[crm email] ${aborted ? "timed out" : "request failed"}`);
-    return { ok: false, reason: "unavailable", message: aborted ? "The email service didn't respond in time." : "The email service couldn't be reached." };
+    return { ok: false, reason: "unavailable", message: aborted ? "The email service didn't respond in time." : "The email service couldn't be reached.", httpStatus: null, providerError: aborted ? "timeout" : "network_error" };
+  }
+}
+
+export type OutgoingEmail = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  idempotencyKey?: string;
+  /** What triggered this email. Required: every CRM email is recorded in the activity log (crm/lib/email-log.ts). */
+  log: EmailLogMeta;
+};
+
+/**
+ * Deliver one message and record it in the email activity log. Never throws;
+ * returns a safe result for the caller to act on.
+ *
+ * `ok: true` means Resend's API ACCEPTED the message. It is not proof of
+ * delivery; that only comes from Resend's webhook events.
+ *
+ * The log never changes what is sent, with one deliberate exception: a repeat
+ * of a message (same Idempotency-Key) that Resend already accepted is answered
+ * from the log instead of calling Resend again, so an event can't email the
+ * same person twice even after Resend's own 24-hour idempotency window.
+ */
+export async function sendEmail(msg: OutgoingEmail): Promise<SendResult> {
+  try {
+    const { config } = readConfig();
+    const env = environment();
+    const original = msg.to.trim().toLowerCase();
+    const idempotencyKey = msg.idempotencyKey ? msg.idempotencyKey.slice(0, 256) : null;
+    // Not production: the message goes to the test mailbox INSTEAD of its recipient (never in addition).
+    const redirected = !!config && env !== "production" && original !== config.replyTo;
+    const to = redirected ? config.replyTo : original;
+    const subject = redirected ? `[Preview] ${msg.subject}` : msg.subject;
+    const entry: EmailLogEntry = { meta: msg.log, recipient: to || "(none)", intendedRecipient: redirected ? original : null, subject, idempotencyKey, environment: env };
+
+    const refuse = async (status: "failed" | "suppressed", reason: "not_configured" | "suppressed" | "invalid_recipient", message: string): Promise<SendResult> => {
+      const opened = await openEmailLog(entry);
+      if (opened.alreadyAccepted) return { ok: true, id: opened.alreadyAccepted, deduplicated: true };
+      await closeEmailLog(opened.id, entry, { ok: false, status, reason, message });
+      return { ok: false, reason, message };
+    };
+    if (!config) return refuse("failed", "not_configured", "Email isn't configured.");
+    if (!EMAIL_RE.test(original)) return refuse("failed", "invalid_recipient", "That email address isn't valid.");
+    if (!redirected && RESERVED_RE.test(original)) return refuse("suppressed", "suppressed", "Test/reserved address; not emailed.");
+
+    const opened = await openEmailLog(entry);
+    if (opened.alreadyAccepted) return { ok: true, id: opened.alreadyAccepted, deduplicated: true };
+
+    const note = "Preview copy: in production this email goes to the employee or approver concerned. It was redirected to the test mailbox.";
+    const text = redirected ? `${note}\n\n${msg.text}` : msg.text;
+    const html = redirected ? msg.html.replace(/<body([^>]*)>/, `<body$1><p style="margin:0;padding:10px 16px;background:#fef3c7;font:13px Arial,sans-serif;color:#78350f">${note}</p>`) : msg.html;
+    const sent = await transmit(config, { to, subject, text, html, ...(idempotencyKey ? { idempotencyKey } : {}) });
+
+    if (sent.ok) {
+      await closeEmailLog(opened.id, entry, { ok: true, providerMessageId: sent.id, httpStatus: sent.httpStatus });
+      return redirected ? { ok: true, id: sent.id, redirected } : { ok: true, id: sent.id };
+    }
+    await closeEmailLog(opened.id, entry, { ok: false, status: "failed", reason: sent.reason, message: sent.message, httpStatus: sent.httpStatus, providerError: sent.providerError });
+    return { ok: false, reason: sent.reason, message: sent.message };
+  } catch {
+    console.error("[crm email] send failed unexpectedly");
+    return { ok: false, reason: "unavailable", message: "The email couldn't be sent." };
   }
 }
 
@@ -161,7 +220,7 @@ export async function sendEmail(msg: { to: string; subject: string; text: string
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-type Detail = [label: string, value: string | null | undefined];
+export type Detail = [label: string, value: string | null | undefined];
 
 function layout(title: string, paragraphs: string[], button?: { label: string; href: string } | null, footnote?: string, details: Detail[] = []) {
   const rows = details.filter((d): d is [string, string] => !!d[1]?.trim());
@@ -234,6 +293,22 @@ export function passwordChangedEmail(p: { firstName: string; companyName: string
     "For your security this email never contains your password or a sign-in link.",
   );
   return { subject: subjectLine(`Your ${p.companyName} employee portal password was changed`), html, text };
+}
+
+/**
+ * To a configured admin notification recipient: something happened in the CRM.
+ * Deliberately brief: who/what/when and a link to the signed-in page. Never
+ * reasons, comments, salary figures or links that work without signing in.
+ */
+export function adminNotificationEmail(p: { categoryLabel: string; headline: string; details: Detail[]; link: string | null; companyName: string }) {
+  const { html, text } = layout(
+    p.headline,
+    [`This is an administrative notification from the ${p.companyName} employee portal.`],
+    link(p.link, "Open in the portal"),
+    `You're receiving this because a Super Admin added this address to "${p.categoryLabel}" notifications. Ask a Super Admin to change this in Settings → Email management.`,
+    p.details,
+  );
+  return { subject: subjectLine(`[${p.companyName} CRM] ${p.headline}`), html, text };
 }
 
 export type RequestKind = "leave" | "wfh";

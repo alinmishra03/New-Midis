@@ -5,7 +5,7 @@ import { ImportEmployees } from "@/components/crm/employee-forms";
 import { ButtonLink, Card, EmptyState, FilterBar, PageHeader, Pagination, PersonCell, ResultCount, StatusBadge, Table, TBody, THead, buttonClass, withParams } from "@/components/crm/ui";
 import { can, requireViewer } from "@/crm/auth/dal";
 import { formatDate } from "@/crm/lib/time";
-import { employeeFormOptions, listEmployees, PAGE_SIZE } from "@/crm/services/employees";
+import { directoryFilterOptions, listEmployees, PAGE_SIZE } from "@/crm/services/employees";
 
 export const metadata: Metadata = { title: "Employees" };
 
@@ -18,7 +18,7 @@ export default async function EmployeesPage({ searchParams }: PageProps<"/crm/em
   const seeAll = can(viewer, "employees.view_all");
   const manage = can(viewer, "employees.manage");
 
-  const [{ rows, total, page }, options] = await Promise.all([listEmployees(viewer, filters), employeeFormOptions()]);
+  const [{ rows, total, page }, options] = await Promise.all([listEmployees(viewer, filters), directoryFilterOptions()]);
   const current = { q: filters.q, department: filters.department, role: filters.role, status: filters.status, sort: filters.sort };
   const exportHref = withParams("/crm/api/employees/export", current, {});
 

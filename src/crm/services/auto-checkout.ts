@@ -6,6 +6,7 @@ import { audit } from "@/crm/lib/audit";
 import { formatDate, zonedDate, zonedToInstant, type ISODate } from "@/crm/lib/time";
 import { computeMetrics, isAttendanceExempt } from "./attendance";
 import { getCompany, getScheduleForEmployee } from "./company";
+import { deliverAdminNotification } from "./admin-notifications";
 import { notify, userIdForEmployee } from "./notifications";
 
 /**
@@ -54,6 +55,7 @@ export async function runAutoCheckout(now = new Date()): Promise<AutoCheckoutRes
     .innerJoin(employees, eq(employees.id, attendanceRecords.employeeId))
     .where(and(eq(attendanceRecords.workDate, date), isNotNull(attendanceRecords.checkInAt), isNull(attendanceRecords.checkOutAt), lte(attendanceRecords.checkInAt, cutoff)));
 
+  const closed: { id: string; name: string }[] = [];
   for (const rec of open) {
     if (isAttendanceExempt(rec)) {
       result.skipped.push({ recordId: rec.id, reason: "attendance-exempt" });
@@ -93,6 +95,7 @@ export async function runAutoCheckout(now = new Date()): Promise<AutoCheckoutRes
         continue;
       }
       result.checkedOut++;
+      closed.push({ id: rec.id, name: `${rec.firstName} ${rec.lastName}`.trim() });
       console.info(`[auto-checkout] ${date} record ${rec.id}: checked out at ${AUTO_CHECKOUT_TIME}`);
       // Best effort: the check-out is already saved; a failed notification doesn't undo it.
       try {
@@ -114,5 +117,32 @@ export async function runAutoCheckout(now = new Date()): Promise<AutoCheckoutRes
     }
   }
   console.info(`[auto-checkout] ${date}: ${result.checkedOut} checked out, ${result.skipped.length} skipped, ${result.failed.length} failed`);
+  // Admin notifications: ONE summary per run (not one per employee). Best effort; the check-outs are already saved.
+  try {
+    if (closed.length) {
+      await deliverAdminNotification("attendance.auto_checked_out", {
+        entityType: "attendance",
+        entityId: date,
+        actorUserId: null,
+        headline: `${closed.length} missed check-out${closed.length === 1 ? "" : "s"} closed automatically at 7:00 PM`,
+        details: [["Date", formatDate(date)], ["Employees", closed.slice(0, 40).map((c) => c.name).join(", ") + (closed.length > 40 ? ` and ${closed.length - 40} more` : "")]],
+        path: "/crm/attendance",
+        occurrence: closed[0]!.id,
+      });
+    }
+    if (result.failed.length) {
+      await deliverAdminNotification("system.auto_checkout_failed", {
+        entityType: "attendance",
+        entityId: date,
+        actorUserId: null,
+        headline: `Automatic check-out failed for ${result.failed.length} record${result.failed.length === 1 ? "" : "s"}`,
+        details: [["Date", formatDate(date)], ["Checked out", String(result.checkedOut)], ["Failed", String(result.failed.length)], ["Next step", "Check the cron logs in Vercel; the job retries on its next run."]],
+        path: "/crm/attendance",
+        occurrence: result.failed[0]!.recordId,
+      });
+    }
+  } catch (e) {
+    console.error(`[auto-checkout] ${date}: admin notification failed`, e instanceof Error ? e.name : "error");
+  }
   return result;
 }

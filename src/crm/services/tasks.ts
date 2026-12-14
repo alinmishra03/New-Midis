@@ -8,6 +8,7 @@ import { AppError } from "@/crm/lib/actions";
 import { audit } from "@/crm/lib/audit";
 import { storeUpload, type UploadInput } from "@/crm/lib/storage";
 import { formatDate, type ISODate } from "@/crm/lib/time";
+import { employeeDisplayName, notifyAdmins } from "./admin-notifications";
 import { notify, userIdForEmployee } from "./notifications";
 
 /*
@@ -113,6 +114,14 @@ export async function createProject(viewer: Viewer, input: ProjectInput, memberI
     return p!;
   });
   await notifyMembers(memberIds.filter((m) => m !== viewer.employee?.id), { type: "project_added", title: `You were added to the project ${project.name}`, link: `/crm/tasks/projects/${project.id}` });
+  notifyAdmins("project.created", {
+    entityType: "project",
+    entityId: project.id,
+    actorUserId: viewer.userId,
+    headline: `Project created: ${project.name}`,
+    details: [["Project", `${project.name} (${project.code})`], ["Status", project.status], ["Created by", viewer.employee?.fullName ?? viewer.email]],
+    path: `/crm/tasks/projects/${project.id}`,
+  });
   return project;
 }
 
@@ -124,6 +133,15 @@ export async function updateProject(viewer: Viewer, projectId: string, input: Pr
   if (clash) throw new AppError("That project code is already used.");
   await db.update(projects).set(input).where(eq(projects.id, projectId));
   await audit({ actorUserId: viewer.userId, action: "project.update", entityType: "project", entityId: projectId, summary: `Updated project ${input.name}` });
+  notifyAdmins("project.updated", {
+    entityType: "project",
+    entityId: projectId,
+    actorUserId: viewer.userId,
+    headline: `Project updated: ${input.name}`,
+    details: [["Project", `${input.name} (${input.code})`], ["Status", input.status], ["Updated by", viewer.employee?.fullName ?? viewer.email]],
+    path: `/crm/tasks/projects/${projectId}`,
+    occurrence: String(Date.now()),
+  });
 }
 
 export async function setProjectMember(viewer: Viewer, projectId: string, employeeId: string, add: boolean, isLead = false) {
@@ -233,6 +251,15 @@ export async function createTask(viewer: Viewer, input: TaskInput) {
   if (input.projectId) await audit({ actorUserId: viewer.userId, action: "task.create", entityType: "project", entityId: input.projectId, summary: `Added task “${task!.title}”` });
   if (assigneeId && assigneeId !== creator.id) {
     await notify([await userIdForEmployee(assigneeId)], { type: "task_assigned", title: `${creator.fullName} assigned you “${task!.title}”`, body: input.dueDate ? `Due ${formatDate(input.dueDate)}` : null, link: `/crm/tasks/${task!.id}` });
+    notifyAdmins("task.assigned", {
+      entityType: "task",
+      entityId: task!.id,
+      actorUserId: viewer.userId,
+      headline: `Task assigned: ${task!.title}`,
+      details: [["Task", task!.title], ["Assigned to", await employeeDisplayName(assigneeId)], ["Assigned by", creator.fullName], ["Priority", input.priority], ["Due", input.dueDate ? formatDate(input.dueDate) : null]],
+      path: `/crm/tasks/${task!.id}`,
+      occurrence: assigneeId,
+    });
   }
   return task!;
 }
@@ -252,6 +279,15 @@ export async function updateTask(viewer: Viewer, taskId: string, input: TaskInpu
   await audit({ actorUserId: viewer.userId, action: "task.update", entityType: "task", entityId: taskId, summary: `Edited ${changed.join(", ") || "task"}`, metadata: { fields: changed } });
   if (input.assigneeId && input.assigneeId !== task.assigneeId && input.assigneeId !== viewer.employee?.id) {
     await notify([await userIdForEmployee(input.assigneeId)], { type: "task_assigned", title: `You were assigned “${input.title}”`, link: `/crm/tasks/${taskId}` });
+    notifyAdmins("task.assigned", {
+      entityType: "task",
+      entityId: taskId,
+      actorUserId: viewer.userId,
+      headline: `Task reassigned: ${input.title}`,
+      details: [["Task", input.title], ["Assigned to", await employeeDisplayName(input.assigneeId)], ["Assigned by", viewer.employee?.fullName ?? viewer.email], ["Priority", input.priority], ["Due", input.dueDate ? formatDate(input.dueDate) : null]],
+      path: `/crm/tasks/${taskId}`,
+      occurrence: input.assigneeId,
+    });
   }
 }
 
@@ -273,6 +309,18 @@ export async function setTaskProgress(viewer: Viewer, taskId: string, status: Ta
     const target = viewer.employee?.id === task.assigneeId ? task.createdById : task.assigneeId;
     if (target && target !== viewer.employee?.id) {
       await notify([await userIdForEmployee(target)], { type: "task_status", title: `“${task.title}” moved to ${label}`, link: `/crm/tasks/${taskId}` });
+    }
+    // Only completion is an admin event; other status moves stay in-app.
+    if (status === "completed") {
+      notifyAdmins("task.completed", {
+        entityType: "task",
+        entityId: taskId,
+        actorUserId: viewer.userId,
+        headline: `Task completed: ${task.title}`,
+        details: [["Task", task.title], ["Assignee", task.assigneeId ? await employeeDisplayName(task.assigneeId) : null], ["Completed by", viewer.employee?.fullName ?? viewer.email]],
+        path: `/crm/tasks/${taskId}`,
+        occurrence: String(Date.now()),
+      });
     }
   } else if (p !== task.progress) {
     await audit({ actorUserId: viewer.userId, action: "task.progress", entityType: "task", entityId: taskId, summary: `Progress ${task.progress}% → ${p}%` });

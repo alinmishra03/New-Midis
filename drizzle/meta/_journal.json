@@ -36,6 +36,20 @@
       "when": 1795696586364,
       "tag": "0004_sheet_upload_blob_key",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796879103392,
+      "tag": "0005_email_management",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796882440285,
+      "tag": "0006_email_resend_sync",
+      "breakpoints": true
     }
   ]
 }

@@ -44,7 +44,11 @@ export async function POST(request: Request) {
   if (recent) return NextResponse.json({ ok: false, reason: "cooldown", message: "Please wait a minute before sending another test email." }, { status: 429 });
 
   const company = await getCompany();
-  const result = await sendEmail({ to, ...testEmail({ environment: status.environment, companyName: company.name }) });
+  const result = await sendEmail({
+    to,
+    ...testEmail({ environment: status.environment, companyName: company.name }),
+    log: { category: "test", audience: "test", module: "Settings", action: "email.test", entityType: "email", actorUserId: viewer.userId },
+  });
   await audit({
     actorUserId: viewer.userId,
     action: "email.test",

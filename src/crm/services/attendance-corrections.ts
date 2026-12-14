@@ -8,6 +8,7 @@ import { audit } from "@/crm/lib/audit";
 import { addDays, formatDate, todayIn, zonedToInstant, type ISODate } from "@/crm/lib/time";
 import { recomputeRecord } from "./attendance";
 import { getCompany } from "./company";
+import { employeeDisplayName, notifyAdmins } from "./admin-notifications";
 import { managerUserId, notify, userIdForEmployee, userIdsWithPermission } from "./notifications";
 
 const MAX_DAYS_BACK = 45;
@@ -62,6 +63,15 @@ export async function requestCorrection(viewer: Viewer, input: { date: ISODate; 
     link: "/crm/attendance?tab=corrections",
   });
   await audit({ actorUserId: viewer.userId, action: "attendance.correction_request", entityType: "attendance", entityId: emp.id, summary: `Requested an attendance correction for ${formatDate(input.date)}` });
+  notifyAdmins("attendance.correction_requested", {
+    entityType: "attendance",
+    entityId: emp.id,
+    actorUserId: viewer.userId,
+    headline: `${emp.fullName} requested an attendance correction`,
+    details: [["Employee", emp.fullName], ["Day", formatDate(input.date)]],
+    path: "/crm/attendance?tab=corrections",
+    occurrence: `${input.date}-${Date.now()}`,
+  });
 }
 
 /**
@@ -146,6 +156,15 @@ export async function reviewCorrection(viewer: Viewer, id: string, approve: bool
     body: comment,
     link: "/crm/attendance",
   });
+  const name = await employeeDisplayName(c.employeeId);
+  notifyAdmins("attendance.correction_decided", {
+    entityType: "attendance_correction",
+    entityId: id,
+    actorUserId: viewer.userId,
+    headline: `Attendance correction ${approve ? "approved" : "rejected"} for ${name}`,
+    details: [["Employee", name], ["Day", formatDate(c.workDate)], [approve ? "Approved by" : "Rejected by", viewer.employee?.fullName ?? viewer.email]],
+    path: "/crm/attendance?tab=corrections",
+  });
 }
 
 /** HR sets a day's times directly (attendance.manage). Recorded as an approved correction. */
@@ -173,6 +192,16 @@ export async function hrSetAttendance(viewer: Viewer, input: { employeeId: strin
     await audit({ actorUserId: viewer.userId, action: "attendance.hr_edit", entityType: "attendance", entityId: input.employeeId, summary: `Edited attendance for ${formatDate(input.date)}`, metadata: { previous, reason: input.reason } }, tx);
   });
   await notify([await userIdForEmployee(input.employeeId)], { type: "attendance_correction", title: `HR updated your attendance for ${formatDate(input.date)}`, body: input.reason, link: "/crm/attendance" });
+  const name = await employeeDisplayName(input.employeeId);
+  notifyAdmins("attendance.hr_edited", {
+    entityType: "attendance",
+    entityId: input.employeeId,
+    actorUserId: viewer.userId,
+    headline: `Attendance edited by HR for ${name}`,
+    details: [["Employee", name], ["Day", formatDate(input.date)], ["Edited by", viewer.employee?.fullName ?? viewer.email]],
+    path: "/crm/attendance",
+    occurrence: `${input.date}-${Date.now()}`,
+  });
 }
 
 /** Corrections the viewer can review (pending first), or their own. */
