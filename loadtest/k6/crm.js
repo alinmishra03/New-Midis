@@ -2,7 +2,7 @@
 /**
  * MIDIS CRM: role-based browsing load test (page loads only; no form submissions).
  *
- *   k6 run -e SESSIONS_FILE=C:\loadtest\sessions.json loadtest/k6/crm.js                                   # smoke: 1–5 VUs, ~2 min, localhost
+ *   k6 run -e "SESSIONS_FILE=$LT\sessions.json" loadtest/k6/crm.js                                   # smoke: 1–5 VUs, ~2 min, localhost ($LT: see loadtest/README.md)
  *   k6 run -e SESSIONS_FILE=… -e STAGE=25 -e CONFIRM_STAGE=25 loadtest/k6/crm.js                           # next stage
  *
  * Each VU keeps one synthetic account for the whole run. Roles are mixed like a
@@ -10,14 +10,16 @@
  * Every page check fails if the response is an error or the login page.
  *
  * Optional:
- *   INCLUDE_EXPORTS=1   HR and Super Admin VUs occasionally download a report CSV (heavy).
- *   THINK_MIN / THINK_MAX   seconds between page views (default 3–8).
+ *   INCLUDE_EXPORTS=1   HR and Super Admin VUs occasionally download a report CSV (heavy; local only).
+ *   THINK_MIN / THINK_MAX   seconds between page views (default 3–8; at least 3 against a remote target).
+ *
+ * Remote (Preview) runs are hard-limited to 5 VUs and 3 minutes (lib/config.js).
  */
 import http from "k6/http";
 import { check, group, sleep } from "k6";
 import { Trend } from "k6/metrics";
-import { BASE_URL, PROFILE, SAFETY_THRESHOLDS, STAGE } from "./lib/config.js";
-import { ROLES, hasRole, headersFor, samples, sessionFor, verifySyntheticIdentity } from "./lib/session.js";
+import { BASE_URL, PROFILE, SAFETY_THRESHOLDS, STAGE, THINK, REMOTE_OPTIONS, checkResponse, guardIteration, guardRequest, isLoginResponse, requestParams } from "./lib/config.js";
+import { ROLES, hasRole, headersFor, safeSetup, samples, sessionFor } from "./lib/session.js";
 
 const pageTime = new Trend("crm_page_duration", true);
 
@@ -34,11 +36,10 @@ export const options = {
   discardResponseBodies: false,
   noConnectionReuse: false,
   tags: { stage: STAGE },
+  ...REMOTE_OPTIONS,
 };
 
 const WEIGHTS = { employee: 75, manager: 15, hr: 5, finance: 3, super_admin: 2 };
-const THINK_MIN = Number(__ENV.THINK_MIN || 3);
-const THINK_MAX = Number(__ENV.THINK_MAX || 8);
 
 /** Role for a VU: deterministic from the VU number, following WEIGHTS over the roles that have sessions. */
 function roleFor(vu) {
@@ -53,21 +54,22 @@ function roleFor(vu) {
 }
 
 const pick = (xs) => (xs && xs.length ? xs[Math.floor(Math.random() * xs.length)] : null);
-const think = () => sleep(THINK_MIN + Math.random() * (THINK_MAX - THINK_MIN));
+const think = () => sleep(THINK.min + Math.random() * (THINK.max - THINK.min));
 const iso = (d) => d.toISOString().slice(0, 10);
 
 function page(session, path, name) {
-  const res = http.get(`${BASE_URL}${path}`, { headers: headersFor(session), tags: { name } });
+  guardRequest();
+  const res = checkResponse(http.get(`${BASE_URL}${path}`, requestParams(headersFor(session), name)));
   pageTime.add(res.timings.duration, { name });
   check(res, {
     [`${name}: 200`]: (r) => r.status === 200,
-    [`${name}: not the login page`]: (r) => !r.url.includes("/crm/login"),
+    [`${name}: not the login page`]: (r) => !isLoginResponse(r),
   });
   think();
   return res;
 }
 
-const SEARCH_TERMS = ["Sharma", "Iyer", "Kapoor", "Meera", "Rohan", "LT-0"];
+const SEARCH_TERMS = ["Sharma", "Iyer", "Kapoor", "Meera", "Rohan", "LT-"];
 
 const JOURNEYS = {
   employee: (s) => {
@@ -127,11 +129,11 @@ const JOURNEYS = {
 };
 
 export function setup() {
-  verifySyntheticIdentity();
-  return { startedAt: new Date().toISOString() };
+  return safeSetup();
 }
 
-export default function browse() {
+export default function browse(data) {
+  guardIteration(data);
   const role = roleFor(__VU);
   const session = sessionFor(role, __VU);
   group(role, () => JOURNEYS[role](session));

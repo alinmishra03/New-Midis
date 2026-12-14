@@ -34,23 +34,28 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((v) => v.trim() !== ""));
 }
 
-type Cell = string | number | null | undefined;
+export type CsvCell = string | number | null | undefined;
 
-function csvCell(v: Cell) {
+/**
+ * Formats one CSV cell. Cells that a spreadsheet would treat as a formula
+ * (=, +, -, @) are prefixed with an apostrophe to prevent CSV injection.
+ */
+function formatCsvCell(v: CsvCell): string {
   let s = v === null || v === undefined ? "" : String(v);
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** UTF-8 byte order mark, so Excel opens the file as UTF-8. */
-const BOM = "﻿";
+export function formatCsvRow(row: CsvCell[]): string {
+  return row.map(formatCsvCell).join(",");
+}
 
 /**
  * Serialises rows to CSV. Cells that a spreadsheet would treat as a formula
  * (=, +, -, @) are prefixed with an apostrophe to prevent CSV injection.
  */
-export function toCsv(rows: Cell[][]): string {
-  return BOM + rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+export function toCsv(rows: CsvCell[][]): string {
+  return "\uFEFF" + rows.map(formatCsvRow).join("\r\n") + "\r\n";
 }
 
 function csvHeaders(filename: string) {
@@ -61,43 +66,68 @@ function csvHeaders(filename: string) {
   };
 }
 
-export function csvResponse(filename: string, rows: Cell[][]) {
+export function csvResponse(filename: string, rows: CsvCell[][]) {
   return new Response(toCsv(rows), { headers: csvHeaders(filename) });
 }
 
 /**
- * Streams a CSV: the same bytes and headers as `csvResponse` for the same
- * rows, but encoded batch by batch as the client reads, so only one batch is
- * held in memory. The next batch is fetched only when the previous one has
- * been consumed, and the source is closed if the download is cancelled.
- *
- * The first batch is read before the response exists, so a failure there
- * rejects and the caller answers with an ordinary error. Once the download has
- * started the status can't change: a later failure aborts the connection, and
- * the browser reports a failed download rather than saving a short file.
+ * Streams a large CSV response one batch at a time without buffering the
+ * complete dataset in memory. Preserves BOM, CRLF line endings and cell escaping.
  */
-export async function csvStreamResponse(filename: string, header: Cell[], batches: AsyncIterable<Cell[][]>) {
+export function csvStreamResponse(
+  filename: string,
+  header: CsvCell[],
+  batches: () => AsyncIterable<CsvCell[][]>,
+  onComplete?: (rowCount: number) => Promise<void> | void,
+) {
   const encoder = new TextEncoder();
-  const source = batches[Symbol.asyncIterator]();
-  const line = (r: Cell[]) => r.map(csvCell).join(",") + "\r\n";
-  const first = await source.next();
+  let iter: AsyncIterator<CsvCell[][]> | null = null;
+  let headerSent = false;
+  let rowCount = 0;
+
+  const headerChunk = "\uFEFF" + formatCsvRow(header) + "\r\n";
+
   const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(encoder.encode(BOM + line(header) + (first.done ? "" : first.value.map(line).join(""))));
-      if (first.done) controller.close();
-    },
     async pull(controller) {
       try {
-        const next = await source.next();
-        if (next.done) controller.close();
-        else controller.enqueue(encoder.encode(next.value.map(line).join("")));
-      } catch (e) {
-        controller.error(e);
+        if (!iter && !headerSent) iter = batches()[Symbol.asyncIterator]();
+        while (iter) {
+          const next = await iter.next();
+          if (next.done) {
+            iter = null;
+            if (!headerSent) {
+              headerSent = true;
+              controller.enqueue(encoder.encode(headerChunk));
+            }
+            if (onComplete) await onComplete(rowCount);
+            controller.close();
+            return;
+          }
+          if (!next.value.length) continue;
+          rowCount += next.value.length;
+          const rowsChunk = next.value.map(formatCsvRow).join("\r\n") + "\r\n";
+          if (!headerSent) {
+            headerSent = true;
+            controller.enqueue(encoder.encode(headerChunk + rowsChunk));
+          } else {
+            controller.enqueue(encoder.encode(rowsChunk));
+          }
+          return;
+        }
+        controller.close();
+      } catch (err) {
+        const failed = iter;
+        iter = null;
+        await failed?.return?.().catch(() => {});
+        throw err;
       }
     },
     async cancel() {
-      await source.return?.(undefined);
+      const cancelled = iter;
+      iter = null;
+      await cancelled?.return?.();
     },
   });
+
   return new Response(stream, { headers: csvHeaders(filename) });
 }

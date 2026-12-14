@@ -1,5 +1,6 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/crm/db";
 import { authTokens, departments, designations, employees, roles, salaryStructures, users, workSchedules } from "@/crm/db/schema";
@@ -11,32 +12,36 @@ import { isUuid } from "@/crm/lib/params";
 import { IMAGE_TYPES, storeUpload, type UploadInput } from "@/crm/lib/storage";
 import { shiftLabel, todayIn } from "@/crm/lib/time";
 import { employeeDisplayName, notifyAdmins } from "./admin-notifications";
-import { getCompany, getDefaultSchedule } from "./company";
+import { getCompany, getDefaultSchedule, getDirectoryFilterOptions, invalidateDepartmentStatsCache } from "./company";
 import { notify } from "./notifications";
 
 /* =============================================================== listing */
 
 export const ACTIVE_STATUSES = ["probation", "active", "notice"] as const;
 
-export type DirectoryFilters = { q?: string; department?: string; role?: string; status?: string; page?: number; sort?: string };
+export type DirectoryFilters = { q?: string; department?: string; role?: string; status?: string; page?: number; sort?: string; pageSize?: number; includeCount?: boolean };
 export const PAGE_SIZE = 25;
 
 /**
- * The company directory. Every employee can browse active colleagues' work
- * details (name, designation, department, work email, manager). Former
- * employees and role filters are for people who can view all records.
+ * Lightweight filter dropdown options for the employee directory (avoids
+ * fetching all employee records, designations, and schedules).
  */
-function directoryWhere(viewer: Viewer, f: DirectoryFilters) {
-  const seeAll = can(viewer, "employees.view_all");
+export function directoryFilterOptions(viewer: Viewer) {
+  return getDirectoryFilterOptions(can(viewer, "employees.view_all"));
+}
+
+function directoryFilterWhere(seeAll: boolean, f: DirectoryFilters) {
   const conds: SQL[] = [];
   // Unknown status / malformed department values from the address bar are ignored, not sent to the database.
   const status = f.status === "all" || (employees.employmentStatus.enumValues as readonly string[]).includes(f.status ?? "") ? f.status! : "current";
   if (!seeAll || status === "current") conds.push(inArray(employees.employmentStatus, [...ACTIVE_STATUSES]));
   else if (status !== "all") conds.push(eq(employees.employmentStatus, status as (typeof employees.employmentStatus.enumValues)[number]));
   if (isUuid(f.department)) conds.push(eq(employees.departmentId, f.department));
-  if (f.role && seeAll) conds.push(eq(roles.key, f.role));
-  if (f.q) {
-    const like = `%${f.q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+  const hasRoleFilter = Boolean(f.role && seeAll);
+  if (hasRoleFilter) conds.push(eq(roles.key, f.role!));
+  const hasSearch = Boolean(f.q);
+  if (hasSearch) {
+    const like = `%${f.q!.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
     conds.push(
       or(
         ilike(sql`${employees.firstName} || ' ' || ${employees.lastName}`, like),
@@ -46,17 +51,24 @@ function directoryWhere(viewer: Viewer, f: DirectoryFilters) {
       )!,
     );
   }
-  return conds.length ? and(...conds) : undefined;
+  return { where: conds.length ? and(...conds) : undefined, hasRoleFilter, hasSearch };
 }
 
-/** The directory's row shape and joins; callers add the where clause, order and paging. */
-function directorySelect() {
-  const manager = db
-    .select({ id: employees.id, name: sql<string>`${employees.firstName} || ' ' || ${employees.lastName}`.as("manager_name") })
-    .from(employees)
-    .as("mgr");
+/**
+ * The company directory. Every employee can browse active colleagues' work
+ * details (name, designation, department, work email, manager). Former
+ * employees and role filters are for people who can view all records.
+ */
+export async function listEmployees(viewer: Viewer, f: DirectoryFilters) {
+  const seeAll = can(viewer, "employees.view_all");
+  const { where, hasRoleFilter, hasSearch } = directoryFilterWhere(seeAll, f);
+  const page = Math.max(1, f.page ?? 1);
+  const limit = Math.max(1, Math.min(100, f.pageSize ?? PAGE_SIZE));
+  const includeCount = f.includeCount ?? true;
 
-  return db
+  const mgr = alias(employees, "mgr");
+
+  const baseQuery = db
     .select({
       id: employees.id,
       employeeCode: employees.employeeCode,
@@ -69,77 +81,122 @@ function directorySelect() {
       joiningDate: employees.joiningDate,
       department: departments.name,
       designation: designations.title,
-      managerName: manager.name,
-      role: roles.name,
-      roleKey: roles.key,
-      userStatus: users.status,
+      managerName: sql<string | null>`nullif(trim(${mgr.firstName} || ' ' || ${mgr.lastName}), '')`,
+      role: seeAll ? roles.name : sql<string | null>`null`,
+      roleKey: seeAll ? roles.key : sql<string | null>`null`,
+      userStatus: seeAll ? users.status : sql<typeof users.$inferSelect.status | null>`null`,
     })
     .from(employees)
     .leftJoin(departments, eq(departments.id, employees.departmentId))
     .leftJoin(designations, eq(designations.id, employees.designationId))
-    .leftJoin(manager, eq(manager.id, employees.managerId))
-    .leftJoin(users, eq(users.id, employees.userId))
-    .leftJoin(roles, eq(roles.id, users.roleId));
+    .leftJoin(mgr, eq(mgr.id, employees.managerId));
+
+  const rowsQuery = (seeAll ? baseQuery.leftJoin(users, eq(users.id, employees.userId)).leftJoin(roles, eq(roles.id, users.roleId)) : baseQuery)
+    .where(where)
+    .orderBy(
+      ...(f.sort === "joined"
+        ? [desc(employees.joiningDate), asc(employees.firstName), asc(employees.lastName), asc(employees.id)]
+        : [asc(employees.firstName), asc(employees.lastName), asc(employees.id)]),
+    )
+    .limit(limit)
+    .offset((page - 1) * limit);
+
+  const countPromise = !includeCount
+    ? Promise.resolve([{ n: 0 }])
+    : (() => {
+        let cq = db.select({ n: count() }).from(employees).$dynamic();
+        if (hasSearch) cq = cq.leftJoin(designations, eq(designations.id, employees.designationId));
+        if (hasRoleFilter) cq = cq.leftJoin(users, eq(users.id, employees.userId)).leftJoin(roles, eq(roles.id, users.roleId));
+        return cq.where(where);
+      })();
+
+  const [rows, [total]] = await Promise.all([rowsQuery, countPromise]);
+  return { rows, total: includeCount ? (total?.n ?? 0) : rows.length, page };
 }
 
-/** How many directory rows match the filters (same joins the filters can refer to). */
-function directoryCount(where: SQL | undefined) {
-  return db
-    .select({ n: count() })
-    .from(employees)
-    .leftJoin(designations, eq(designations.id, employees.designationId))
-    .leftJoin(users, eq(users.id, employees.userId))
-    .leftJoin(roles, eq(roles.id, users.roleId))
-    .where(where);
-}
+export type EmployeeExportRow = {
+  employeeCode: string;
+  firstName: string;
+  lastName: string;
+  officialEmail: string;
+  department: string | null;
+  designation: string | null;
+  managerName: string | null;
+  role: string | null;
+  employmentType: (typeof employees.$inferSelect)["employmentType"];
+  employmentStatus: (typeof employees.$inferSelect)["employmentStatus"];
+  joiningDate: string;
+};
 
-export async function listEmployees(viewer: Viewer, f: DirectoryFilters) {
-  const where = directoryWhere(viewer, f);
-  const page = Math.max(1, f.page ?? 1);
+/**
+ * Streams employee directory records in keyset-paginated batches (HR / view_all only),
+ * selecting only the columns required for CSV export without OFFSET scans or count(*).
+ */
+export async function* exportEmployeeBatches(viewer: Viewer, f: DirectoryFilters, batchSize = 500): AsyncGenerator<EmployeeExportRow[]> {
+  if (!can(viewer, "employees.view_all")) throw new ForbiddenError();
+  const { where } = directoryFilterWhere(true, f);
+  const byJoined = f.sort === "joined";
+  const mgr = alias(employees, "mgr");
+  const size = Math.max(50, Math.min(2000, batchSize));
+  let cursor: { id: string; firstName: string; lastName: string; joiningDate: string } | null = null;
 
-  const [rows, [total]] = await Promise.all([
-    directorySelect()
-      .where(where)
-      .orderBy(f.sort === "joined" ? desc(employees.joiningDate) : asc(employees.firstName), asc(employees.lastName))
-      .limit(PAGE_SIZE)
-      .offset((page - 1) * PAGE_SIZE),
-    directoryCount(where),
-  ]);
-  return { rows, total: total?.n ?? 0, page };
+  for (;;) {
+    const cursorCond: SQL | undefined = !cursor
+      ? undefined
+      : byJoined
+        ? or(
+            lt(employees.joiningDate, cursor.joiningDate),
+            and(
+              eq(employees.joiningDate, cursor.joiningDate),
+              sql`(${employees.firstName}, ${employees.lastName}, ${employees.id}) > (${cursor.firstName}, ${cursor.lastName}, ${cursor.id}::uuid)`,
+            ),
+          )
+        : sql`(${employees.firstName}, ${employees.lastName}, ${employees.id}) > (${cursor.firstName}, ${cursor.lastName}, ${cursor.id}::uuid)`;
+
+    const batch: (EmployeeExportRow & { id: string })[] = await db
+      .select({
+        id: employees.id,
+        employeeCode: employees.employeeCode,
+        firstName: employees.firstName,
+        lastName: employees.lastName,
+        officialEmail: employees.officialEmail,
+        department: departments.name,
+        designation: designations.title,
+        managerName: sql<string | null>`nullif(trim(${mgr.firstName} || ' ' || ${mgr.lastName}), '')`,
+        role: roles.name,
+        employmentType: employees.employmentType,
+        employmentStatus: employees.employmentStatus,
+        joiningDate: employees.joiningDate,
+      })
+      .from(employees)
+      .leftJoin(departments, eq(departments.id, employees.departmentId))
+      .leftJoin(designations, eq(designations.id, employees.designationId))
+      .leftJoin(mgr, eq(mgr.id, employees.managerId))
+      .leftJoin(users, eq(users.id, employees.userId))
+      .leftJoin(roles, eq(roles.id, users.roleId))
+      .where(where && cursorCond ? and(where, cursorCond) : (where ?? cursorCond))
+      .orderBy(
+        ...(byJoined
+          ? [desc(employees.joiningDate), asc(employees.firstName), asc(employees.lastName), asc(employees.id)]
+          : [asc(employees.firstName), asc(employees.lastName), asc(employees.id)]),
+      )
+      .limit(size);
+
+    if (!batch.length) break;
+    const last = batch[batch.length - 1]!;
+    cursor = { id: last.id, firstName: last.firstName, lastName: last.lastName, joiningDate: last.joiningDate };
+    yield batch;
+    if (batch.length < size) break;
+  }
 }
 
 export type DirectoryRow = Awaited<ReturnType<typeof listEmployees>>["rows"][number];
 
-/** Rows fetched per round trip while exporting; only one batch is held in memory at a time. */
-const EXPORT_BATCH = 500;
-
-/**
- * CSV export of the directory (HR / view_all only), with the same filters and
- * order as the directory's default view (first name, last name). Returns the
- * row count up front (for the audit entry) and the rows as batches, read with
- * keyset paging so a large export never sits in memory all at once.
- */
+/** Rows for CSV export (HR / view_all only). */
 export async function exportEmployees(viewer: Viewer, f: DirectoryFilters) {
-  if (!can(viewer, "employees.view_all")) throw new ForbiddenError();
-  const where = directoryWhere(viewer, f);
-  const [total] = await directoryCount(where);
-
-  async function* batches(): AsyncGenerator<DirectoryRow[]> {
-    let after: { firstName: string; lastName: string; id: string } | null = null;
-    for (;;) {
-      const rows: DirectoryRow[] = await directorySelect()
-        .where(and(where, after ? sql`(${employees.firstName}, ${employees.lastName}, ${employees.id}) > (${after.firstName}, ${after.lastName}, ${after.id}::uuid)` : undefined))
-        // id breaks ties between people with the same name, so every row is read exactly once.
-        .orderBy(asc(employees.firstName), asc(employees.lastName), asc(employees.id))
-        .limit(EXPORT_BATCH);
-      if (rows.length) yield rows;
-      if (rows.length < EXPORT_BATCH) return;
-      const last = rows[rows.length - 1]!;
-      after = { firstName: last.firstName, lastName: last.lastName, id: last.id };
-    }
-  }
-
-  return { total: total?.n ?? 0, batches: batches() };
+  const out: EmployeeExportRow[] = [];
+  for await (const batch of exportEmployeeBatches(viewer, f)) out.push(...batch);
+  return out;
 }
 
 /* ================================================================ detail */
@@ -430,6 +487,7 @@ export async function updateEmployee(viewer: Viewer, employeeId: string, input: 
       occurrence: String(Date.now()),
     });
   }
+  invalidateDepartmentStatsCache();
   // A role change takes effect on the user's next request (permissions are read per request).
 }
 
@@ -587,6 +645,7 @@ export async function deactivateEmployee(viewer: Viewer, employeeId: string, exi
     await tx.update(employees).set({ managerId: emp.managerId }).where(eq(employees.managerId, employeeId));
     await audit({ actorUserId: viewer.userId, action: "employee.deactivate", entityType: "employee", entityId: employeeId, summary: `Deactivated ${emp.firstName} ${emp.lastName}`, metadata: { exitDate, reason } }, tx);
   });
+  invalidateDepartmentStatsCache();
   if (emp.userId) await deleteAllSessionsForUser(emp.userId);
   notifyAdmins("employee.deactivated", {
     entityType: "employee",
@@ -630,25 +689,10 @@ export async function reactivateEmployee(viewer: Viewer, employeeId: string) {
     path: `/crm/employees/${employeeId}`,
     occurrence: String(Date.now()),
   });
+  invalidateDepartmentStatsCache();
 }
 
 /* ========================================================= form options */
-
-/**
- * Only what the directory's filter bar needs (departments and roles), with the
- * same filters, order and shape as `employeeFormOptions`, without its employee,
- * designation and schedule lists.
- */
-export async function directoryFilterOptions() {
-  const [depts, rolesList] = await Promise.all([
-    db.select({ id: departments.id, name: departments.name }).from(departments).where(eq(departments.isActive, true)).orderBy(asc(departments.name)),
-    db.select({ key: roles.key, name: roles.name }).from(roles).orderBy(asc(roles.name)),
-  ]);
-  return {
-    departments: depts.map((d) => ({ value: d.id, label: d.name })),
-    roles: rolesList.map((r) => ({ value: r.key, label: r.name })),
-  };
-}
 
 export async function employeeFormOptions() {
   const [depts, desigs, mgrs, rolesList, schedules] = await Promise.all([

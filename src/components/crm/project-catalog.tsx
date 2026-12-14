@@ -75,7 +75,7 @@ export function ProjectCatalog({ rows, params }: { rows: CatalogProject[]; param
       <th aria-sort={on ? (dir === "asc" ? "ascending" : "descending") : "none"}>
         <Link href={href({ sort: k === "name" ? undefined : k, dir: next === "asc" ? undefined : next, page: undefined })} className={cn("inline-flex items-center gap-1 hover:text-c-fg", on && "text-c-fg")}>
           {label}
-          <Icon aria-hidden className={cn("size-3", !on && "opacity-40")} />
+          <Icon aria-hidden className={cn("size-3", !on && "opacity-75")} />
         </Link>
       </th>
     );
@@ -321,7 +321,7 @@ function UrlLink({ link, small }: { link: SiteLink; small?: boolean }) {
         className={cn("inline-flex min-w-0 items-center gap-1 hover:underline", small ? "text-xs text-c-muted hover:text-c-fg" : "text-ui text-c-accent-text")}
       >
         <span className="truncate">{label}</span>
-        <ExternalLink aria-hidden className="size-3 shrink-0 opacity-60" />
+        <ExternalLink aria-hidden className="size-3 shrink-0 opacity-80" />
         <span className="sr-only"> (opens in a new tab)</span>
       </a>
       <KindBadge kind={link.kind} />

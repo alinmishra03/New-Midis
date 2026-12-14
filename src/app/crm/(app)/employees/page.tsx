@@ -18,7 +18,7 @@ export default async function EmployeesPage({ searchParams }: PageProps<"/crm/em
   const seeAll = can(viewer, "employees.view_all");
   const manage = can(viewer, "employees.manage");
 
-  const [{ rows, total, page }, options] = await Promise.all([listEmployees(viewer, filters), directoryFilterOptions()]);
+  const [{ rows, total, page }, options] = await Promise.all([listEmployees(viewer, filters), directoryFilterOptions(viewer)]);
   const current = { q: filters.q, department: filters.department, role: filters.role, status: filters.status, sort: filters.sort };
   const exportHref = withParams("/crm/api/employees/export", current, {});
 

@@ -4,7 +4,7 @@
  * Run before every load stage: a load test is meaningless if access rules
  * are broken.
  *
- *   k6 run -e SESSIONS_FILE=C:\loadtest\sessions.json loadtest/k6/auth.js
+ *   k6 run -e "SESSIONS_FILE=$LT\sessions.json" loadtest/k6/auth.js      ($LT: the private folder, see loadtest/README.md)
  *
  * Checks:
  *  - no cookie or an invalid cookie → the login page;
@@ -14,29 +14,34 @@
  */
 import http from "k6/http";
 import { check, fail } from "k6";
-import { BASE_URL, baseHeaders } from "./lib/config.js";
-import { hasRole, headersFor, samples, sessionFor, verifySyntheticIdentity } from "./lib/session.js";
+import { BASE_URL, baseHeaders, REMOTE_OPTIONS, checkResponse, guardIteration, guardRequest, isLoginResponse, requestParams } from "./lib/config.js";
+import { hasRole, headersFor, safeSetup, samples, sessionFor } from "./lib/session.js";
 
 export const options = {
   vus: 1,
   iterations: 1,
   thresholds: { checks: ["rate==1"] },
+  ...REMOTE_OPTIONS,
 };
 
-const get = (path, headers, name) => http.get(`${BASE_URL}${path}`, { headers, tags: { name } });
+const get = (path, headers, name) => {
+  guardRequest();
+  return checkResponse(http.get(`${BASE_URL}${path}`, requestParams(headers, name)));
+};
 
 export function setup() {
-  verifySyntheticIdentity();
+  return safeSetup();
 }
 
-export default function authChecks() {
+export default function authChecks(data) {
+  guardIteration(data);
   if (__VU !== 1) return;
 
   // Signed out / bad session → login page.
   const anon = get("/crm", baseHeaders(), "anon dashboard");
-  check(anon, { "no cookie → login page": (r) => r.url.includes("/crm/login") });
+  check(anon, { "no cookie → login page": (r) => isLoginResponse(r) });
   const bogus = get("/crm/attendance", Object.assign(baseHeaders(), { Cookie: "midis_crm_session=not-a-real-session-token-000000000000000000" }), "bad cookie");
-  check(bogus, { "invalid session → login page": (r) => r.url.includes("/crm/login") });
+  check(bogus, { "invalid session → login page": (r) => isLoginResponse(r) });
 
   const emp = sessionFor("employee", 1);
   if (!emp) fail("No employee sessions in SESSIONS_FILE.");
@@ -52,7 +57,7 @@ export default function authChecks() {
     ["/crm/payroll", "payslips"],
   ]) {
     const r = get(path, eh, `employee ${name}`);
-    check(r, { [`employee can open ${name}`]: (x) => x.status === 200 && !x.url.includes("/crm/login") });
+    check(r, { [`employee can open ${name}`]: (x) => x.status === 200 && !isLoginResponse(x) });
   }
 
   // Pages an employee must not open.
@@ -62,7 +67,7 @@ export default function authChecks() {
   }
   // Restricted tabs: falls back to the employee's own view, without the HR/finance tabs.
   const payroll = get("/crm/payroll?tab=runs", eh, "employee payroll runs tab");
-  check(payroll, { "employee sees no 'Payroll runs' tab": (x) => x.status === 200 && !x.body.includes(">Payroll runs<") });
+  check(payroll, { "employee sees no 'Payroll runs' tab": (x) => x.status === 200 && !x.body.includes("Payroll runs") && !x.body.includes("/crm/payroll?tab=runs") });
   const other = samples.employeeIds.find((id) => id !== emp.employeeId);
   if (other) {
     const prof = get(`/crm/employees/${other}?tab=salary`, eh, "employee other salary tab");

@@ -33,7 +33,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/crm/searc
   const has = (...v: (string | null | undefined)[]) => v.some((x) => x?.toLowerCase().includes(needle));
 
   const [people, projects, mine, team, all, announcements, docs] = await Promise.all([
-    listEmployees(viewer, { q, page: 1 }),
+    listEmployees(viewer, { q, page: 1, pageSize: 10, includeCount: false }),
     listProjects(viewer),
     listTasks(viewer, "mine", { q }),
     listTasks(viewer, "created", { q }),

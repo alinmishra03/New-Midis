@@ -1670,12 +1670,12 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   --c-border: #e6e5e1;
   --c-border-strong: #d3d2cd;
   --c-fg: #17191c;
-  --c-muted: #5c5f64;
-  --c-subtle: #6b6e73;
+  --c-muted: #52555a;
+  --c-subtle: #616469;
   --c-accent: #ef8716;
   --c-accent-hover: #e07a0c;
   --c-on-accent: #17191c;
-  --c-accent-text: #aa5a0a;
+  --c-accent-text: #964e07;
   --c-accent-soft: #fdf1e4;
   --c-success: #23714f;
   --c-success-soft: #e6f3ec;
@@ -1692,7 +1692,7 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   --c-divider: #efeeea;
   --c-shadow-md: 0 6px 16px -6px rgb(23 25 28 / 0.12), 0 1px 3px rgb(23 25 28 / 0.05);
   --c-edge-shade: rgb(23 25 28 / 0.1);
-  --c-av-1: #fdf1e4; --c-av-1-ink: #aa5a0a;
+  --c-av-1: #fdf1e4; --c-av-1-ink: #964e07;
   --c-av-2: #e6f3ec; --c-av-2-ink: #23714f;
   --c-av-3: #e8eefb; --c-av-3-ink: #2a5bb8;
   --c-av-4: #f3e8fb; --c-av-4-ink: #7a3fb0;
@@ -1710,7 +1710,7 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   --c-border-strong: #3a3e44;
   --c-fg: #eceded;
   --c-muted: #a4a7ac;
-  --c-subtle: #8a8e94;
+  --c-subtle: #93979d;
   --c-accent: #ef8716;
   --c-accent-hover: #f39a37;
   --c-on-accent: #17191c;
@@ -1748,7 +1748,7 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
     --c-border-strong: #3a3e44;
     --c-fg: #eceded;
     --c-muted: #a4a7ac;
-    --c-subtle: #8a8e94;
+    --c-subtle: #93979d;
     --c-accent: #ef8716;
     --c-accent-hover: #f39a37;
     --c-on-accent: #17191c;
@@ -1904,7 +1904,7 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
    browser's native arrow. The native control (and keyboard use) is unchanged. */
 .crm select.c-input:not([multiple]):not([size]) {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2385888d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23787c82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.625rem center;
   background-size: 1rem;

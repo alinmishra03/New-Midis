@@ -163,7 +163,7 @@ export default async function DashboardPage() {
       )}
       {isManager && (
         <Suspense fallback={<TeamSkeleton members={teamIds.length} />}>
-          <TeamSection />
+          <TeamSection teamIds={teamIds} />
         </Suspense>
       )}
       {isFinance && !isAdmin && (
@@ -398,7 +398,7 @@ function PayrollSkeleton() {
 
 async function CompanySection({ admin }: { admin: boolean }) {
   const [stats, depts, trend, leave, actions, overview] = await Promise.all([
-    peopleStats("all"),
+    peopleStats("all", { includeRecords: false }),
     departmentDistribution(),
     attendanceTrend("all", 14),
     leaveByType("all"),
@@ -523,12 +523,10 @@ async function CompanySection({ admin }: { admin: boolean }) {
 
 /* --------------------------------------------------------------- managers */
 
-async function TeamSection() {
+async function TeamSection({ teamIds }: { teamIds: string[] }) {
   const viewer = await requireViewer();
-  // The trend only needs the team's ids (the same memoised list teamOverview uses), so both load together.
-  const teamIds = viewer.employee ? await getTeamEmployeeIds(viewer.employee.id) : null;
-  const [team, trend] = await Promise.all([teamOverview(viewer), teamIds ? attendanceTrend(teamIds, 10) : null]);
-  if (!team || !trend) return null;
+  const [team, trend] = await Promise.all([teamOverview(viewer, teamIds), attendanceTrend(teamIds, 10)]);
+  if (!team) return null;
   const s = team.stats;
   const inOffice = team.roster.filter((r) => r.state === "in_office").length;
   const remote = team.roster.filter((r) => r.state === "remote").length;

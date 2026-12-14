@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, isNotNull, like, sql } from "drizzle-orm";
 import { db, type Tx } from "@/crm/db";
-export { getCompany } from "./company";
+import { invalidateDepartmentStatsCache } from "./company";
 import { auditLogs, companySettings, employees, leaveBalances, leaveTypes, roles, users } from "@/crm/db/schema";
 import { issueToken } from "@/crm/auth/tokens";
 import { audit } from "@/crm/lib/audit";
@@ -34,12 +34,11 @@ async function nextEmployeeCode(tx: Tx, prefix: string): Promise<string> {
 /** Creates this leave year's balance rows for an employee (idempotent). */
 export async function ensureLeaveBalances(tx: Tx, employeeId: string, year: number) {
   const types = await tx.select().from(leaveTypes).where(and(eq(leaveTypes.isActive, true), isNotNull(leaveTypes.annualQuota)));
-  for (const t of types) {
-    await tx
-      .insert(leaveBalances)
-      .values({ employeeId, leaveTypeId: t.id, year, allocated: t.annualQuota! })
-      .onConflictDoNothing();
-  }
+  if (!types.length) return;
+  await tx
+    .insert(leaveBalances)
+    .values(types.map((t) => ({ employeeId, leaveTypeId: t.id, year, allocated: t.annualQuota! })))
+    .onConflictDoNothing();
 }
 
 export type NewEmployeeInput = {
@@ -115,7 +114,10 @@ export async function createEmployeeWithAccount(input: NewEmployeeInput, actorUs
       },
       t,
     );
-    return { userId: user!.id, employeeId: employee!.id, employeeCode: employee!.employeeCode, invite };
+    const res = { userId: user!.id, employeeId: employee!.id, employeeCode: employee!.employeeCode, invite };
+    invalidateDepartmentStatsCache();
+    return res;
   };
   return tx ? run(tx) : db.transaction(run);
 }
+export { getCompany } from "./company";

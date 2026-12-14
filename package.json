@@ -20,6 +20,8 @@
     "crm:preflight": "tsx scripts/crm/preflight.ts",
     "loadtest:fingerprint": "tsx --conditions=react-server scripts/loadtest/fingerprint.ts",
     "loadtest:preflight": "tsx --conditions=react-server scripts/loadtest/local-preflight.ts",
+    "loadtest:build": "tsx --conditions=react-server scripts/loadtest/build.ts",
+    "loadtest:serve": "tsx --conditions=react-server scripts/loadtest/serve.ts",
     "loadtest:generate": "tsx --conditions=react-server scripts/loadtest/generate.ts",
     "loadtest:sessions": "tsx --conditions=react-server scripts/loadtest/sessions.ts",
     "loadtest:cleanup": "tsx --conditions=react-server scripts/loadtest/cleanup.ts",
@@ -37,10 +39,13 @@
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "sanitize-html": "^2.18.0",
+    "sanitize-html": "^2.18.2",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.0",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
+  },
+  "overrides": {
+    "@vercel/cli-config": "^0.3.8"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",

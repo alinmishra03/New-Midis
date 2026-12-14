@@ -26,7 +26,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             on the same page.
           </p>
         </div>
-        <p className="relative text-xs text-white/45">For MIDIS Resources employees only. Access is logged.</p>
+        <p className="relative text-xs text-white/60">For MIDIS Resources employees only. Access is logged.</p>
       </aside>
 
       <main className="flex flex-col items-center justify-center px-4 py-10 sm:px-8">

@@ -21,7 +21,9 @@ import { closeEmailLog, openEmailLog, type EmailLogEntry, type EmailLogMeta } fr
  *   marked "[Preview]", and never reaches its original recipient. Preview and
  *   local testing can therefore never email real employees.
  * - In production, reserved/test domains (example.*, *.invalid, *.test,
- *   *.localhost) are never mailed.
+ *   *.localhost) are never mailed. (Outside production they are redirected
+ *   like any other recipient, not suppressed.)
+ * - With MIDIS_LOADTEST=1 (set by scripts/loadtest/serve.ts) nothing is sent at all.
  * - Links in emails are built from CRM_BASE_URL (or the deployment's own
  *   VERCEL_URL outside production), never from request headers.
  */
@@ -176,6 +178,9 @@ export type OutgoingEmail = {
  */
 export async function sendEmail(msg: OutgoingEmail): Promise<SendResult> {
   try {
+    // A server started for load testing (scripts/loadtest/serve.ts sets this) never sends email,
+    // whatever else is configured. Checked before the key or email log is touched.
+    if (process.env.MIDIS_LOADTEST === "1") return { ok: false, reason: "suppressed", message: "Load-test server; email is disabled." };
     const { config } = readConfig();
     const env = environment();
     const original = msg.to.trim().toLowerCase();

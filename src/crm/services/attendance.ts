@@ -150,7 +150,11 @@ export async function getRecord(employeeId: string, date: ISODate) {
 export async function getTodayState(employeeId: string) {
   const company = await getCompany();
   const today = todayIn(company.timezone);
-  const [ctx, { record, breaks }, exempt] = await Promise.all([dayContext(employeeId, today), getRecord(employeeId, today), isEmployeeAttendanceExempt(employeeId)]);
+  const [ctx, { record, breaks }, exempt] = await Promise.all([
+    dayContext(employeeId, today),
+    getRecord(employeeId, today),
+    isEmployeeAttendanceExempt(employeeId),
+  ]);
   const openBreak = breaks.find((b) => !b.endAt) ?? null;
   const live = record?.checkInAt ? computeMetrics(record, breaks, ctx.schedule, company.timezone) : null;
   return { today, timezone: company.timezone, ctx, record, breaks, openBreak, live, exempt };

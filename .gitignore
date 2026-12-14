@@ -40,6 +40,13 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# load testing: session tokens and connection strings never belong in the repository
+# (the scripts already refuse to write them here; this is a second line of defence)
+*sessions*.json
+*db-url*
+/loadtest/**/*.json
+/loadtest/**/*.txt
+
 # employee portal: local embedded database and uploaded files (development only)
 /.data/
 

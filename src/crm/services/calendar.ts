@@ -7,7 +7,7 @@ import { AppError } from "@/crm/lib/actions";
 import { audit } from "@/crm/lib/audit";
 import { addDays, formatDateTime, nextAnniversary, zonedDate, zonedToInstant, type ISODate } from "@/crm/lib/time";
 import { calendarScope } from "./calendar-scope";
-import { getCompany, getHolidaysBetween } from "./company";
+import { getCompany, getHolidaysBetween, invalidateCompanyCache } from "./company";
 import { leaveCalendar } from "./leave-workflow";
 import { notify, userIdForEmployee } from "./notifications";
 import { wfhCalendar } from "./wfh";
@@ -108,6 +108,7 @@ export async function addHoliday(viewer: Viewer, input: { date: ISODate; name: s
   if (!can(viewer, "calendar.manage")) throw new ForbiddenError();
   const [row] = await db.insert(holidays).values(input).onConflictDoNothing().returning();
   if (!row) throw new AppError("That holiday already exists on that date.");
+  invalidateCompanyCache();
   await audit({ actorUserId: viewer.userId, action: "holiday.add", entityType: "holiday", entityId: row.id, summary: `Added holiday ${input.name} on ${input.date}` });
 }
 
@@ -115,6 +116,7 @@ export async function deleteHoliday(viewer: Viewer, id: string) {
   if (!can(viewer, "calendar.manage")) throw new ForbiddenError();
   const [row] = await db.delete(holidays).where(eq(holidays.id, id)).returning();
   if (!row) throw new AppError("Holiday not found.");
+  invalidateCompanyCache();
   await audit({ actorUserId: viewer.userId, action: "holiday.delete", entityType: "holiday", entityId: id, summary: `Removed holiday ${row.name} (${row.date})` });
 }
 

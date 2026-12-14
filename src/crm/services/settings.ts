@@ -7,6 +7,7 @@ import { ALL_PERMISSIONS, LOCKED_ROLE, PERMISSIONS, type Permission } from "@/cr
 import { AppError } from "@/crm/lib/actions";
 import { audit } from "@/crm/lib/audit";
 import { isIsoDate } from "@/crm/lib/params";
+import { invalidateCompanyCache, invalidateDepartmentStatsCache, invalidateRolesCache } from "./company";
 
 /*
  * Administration: company profile, departments, designations, work
@@ -31,6 +32,7 @@ export async function updateCompany(viewer: Viewer, input: CompanyInput) {
     throw new AppError("That isn't a valid timezone (use an IANA name like Asia/Kolkata).");
   }
   await db.update(companySettings).set(input).where(eq(companySettings.id, 1));
+  invalidateCompanyCache();
   await audit({ actorUserId: viewer.userId, action: "settings.company", entityType: "settings", entityId: "company", summary: "Updated company information", metadata: { fields: Object.keys(input) } });
 }
 
@@ -38,12 +40,14 @@ export async function updatePayrollPolicy(viewer: Viewer, input: { lossOfPayEnab
   requireSettings(viewer);
   if (!can(viewer, "payroll.approve")) throw new ForbiddenError("Payroll policy changes need payroll approval rights (Finance or Super Admin).");
   await db.update(companySettings).set({ payroll: input }).where(eq(companySettings.id, 1));
+  invalidateCompanyCache();
   await audit({ actorUserId: viewer.userId, action: "settings.payroll", entityType: "settings", entityId: "payroll", summary: `Updated payroll policy (loss-of-pay ${input.lossOfPayEnabled ? "on" : "off"}, ${input.standardDeductions.length} standard deduction(s))`, metadata: input });
 }
 
 export async function updateNotificationSettings(viewer: Viewer, input: { meetingReminderMinutes: number; taskDueReminderDays: number; birthdayAnnouncements: boolean }) {
   requireSettings(viewer);
   await db.update(companySettings).set({ notifications: input }).where(eq(companySettings.id, 1));
+  invalidateCompanyCache();
   await audit({ actorUserId: viewer.userId, action: "settings.notifications", entityType: "settings", entityId: "notifications", summary: "Updated notification settings", metadata: input });
 }
 
@@ -61,6 +65,7 @@ export async function saveDepartment(viewer: Viewer, id: string | null, input: {
   if (clash) throw new AppError("A department with that name or code already exists.");
   if (id) await db.update(departments).set(input).where(eq(departments.id, id));
   else await db.insert(departments).values(input);
+  invalidateDepartmentStatsCache();
   await audit({ actorUserId: viewer.userId, action: id ? "settings.department_update" : "settings.department_create", entityType: "department", entityId: id, summary: `${id ? "Updated" : "Created"} department ${input.name}` });
 }
 
@@ -108,6 +113,7 @@ export async function saveSchedule(viewer: Viewer, id: string | null, input: Sch
     }
     await audit({ actorUserId: viewer.userId, action: "settings.schedule", entityType: "work_schedule", entityId: id, summary: `${id ? "Updated" : "Created"} work schedule ${input.name} (${input.startTime}–${input.endTime})`, metadata: input }, tx);
   });
+  invalidateCompanyCache();
 }
 
 /* ---------------------------------------------------------- leave policy */
@@ -124,6 +130,7 @@ export async function saveLeaveType(viewer: Viewer, id: string | null, input: Le
   if (clash) throw new AppError("That code is already used.");
   if (id) await db.update(leaveTypes).set(input).where(eq(leaveTypes.id, id));
   else await db.insert(leaveTypes).values(input);
+  invalidateCompanyCache();
   await audit({ actorUserId: viewer.userId, action: "settings.leave_type", entityType: "leave_type", entityId: id, summary: `${id ? "Updated" : "Created"} leave type ${input.name} (${input.annualQuota ?? "unlimited"} days/year)`, metadata: input });
 }
 
@@ -169,6 +176,7 @@ export async function createRole(viewer: Viewer, input: { name: string; descript
   const clash = await db.query.roles.findFirst({ where: eq(roles.key, key) });
   if (clash) throw new AppError("A role with that name already exists.");
   const [row] = await db.insert(roles).values({ key, name: input.name, description: input.description, isSystem: false }).returning();
+  invalidateRolesCache();
   await audit({ actorUserId: viewer.userId, action: "roles.create", entityType: "role", entityId: row!.id, summary: `Created role ${input.name}` });
   return row!;
 }

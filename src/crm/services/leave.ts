@@ -1,10 +1,10 @@
 import "server-only";
-import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db, type Tx } from "@/crm/db";
-import { companySettings, leaveBalances, leaveRequests, leaveTypes } from "@/crm/db/schema";
+import { companySettings, leaveBalances, leaveRequests } from "@/crm/db/schema";
 import { addDays, isoWeekday, todayIn, type ISODate } from "@/crm/lib/time";
 import { ensureLeaveBalances, leaveYearFor } from "./accounts";
-import { getCompany, getScheduleForEmployee, publicHolidaySet } from "./company";
+import { getActiveLeaveTypes, getCompany, getScheduleForEmployee, publicHolidaySet } from "./company";
 
 /** Leave year bounds for the year containing `date`. */
 export function leaveYearBounds(year: number, startMonth: number): { from: ISODate; to: ISODate } {
@@ -53,13 +53,12 @@ export type BalanceRow = {
 
 /** Balances for every active leave type in a leave year, including pending requests. */
 export async function getBalances(employeeId: string, year?: number): Promise<BalanceRow[]> {
-  const y = year ?? (await currentLeaveYear()).year;
   const company = await getCompany();
+  const y = year ?? leaveYearFor(todayIn(company.timezone), company.leaveYearStartMonth);
   const bounds = leaveYearBounds(y, company.leaveYearStartMonth);
-  await db.transaction((tx) => ensureLeaveBalances(tx, employeeId, y));
 
-  const [types, balances, pending] = await Promise.all([
-    db.select().from(leaveTypes).where(eq(leaveTypes.isActive, true)).orderBy(asc(leaveTypes.sortOrder)),
+  const [types, initialBalances, pending] = await Promise.all([
+    getActiveLeaveTypes(),
     db.select().from(leaveBalances).where(and(eq(leaveBalances.employeeId, employeeId), eq(leaveBalances.year, y))),
     db
       .select({ leaveTypeId: leaveRequests.leaveTypeId, days: sql<string>`coalesce(sum(${leaveRequests.days}), 0)` })
@@ -74,6 +73,16 @@ export async function getBalances(employeeId: string, year?: number): Promise<Ba
       )
       .groupBy(leaveRequests.leaveTypeId),
   ]);
+
+  // Only open a write transaction if any quota-bearing leave type lacks a balance row for this year.
+  const existingIds = new Set(initialBalances.map((b) => b.leaveTypeId));
+  const needsInit = types.some((t) => t.annualQuota !== null && !existingIds.has(t.id));
+  const balances = needsInit
+    ? await (async () => {
+        await db.transaction((tx) => ensureLeaveBalances(tx, employeeId, y));
+        return db.select().from(leaveBalances).where(and(eq(leaveBalances.employeeId, employeeId), eq(leaveBalances.year, y)));
+      })()
+    : initialBalances;
 
   return types.map((t) => {
     const b = balances.find((x) => x.leaveTypeId === t.id);

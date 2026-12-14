@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm";
+import { unionAll } from "drizzle-orm/pg-core";
 import { db } from "@/crm/db";
 import {
   announcements,
@@ -7,6 +8,7 @@ import {
   attendanceRecords,
   auditLogs,
   candidates,
+  companySettings,
   departments,
   designations,
   employees,
@@ -27,11 +29,15 @@ import {
 } from "@/crm/db/schema";
 import { getTeamEmployeeIds, type Viewer } from "@/crm/auth/dal";
 import { addDays, nextAnniversary, startOfMonth, endOfMonth, todayIn, isoWeekday, type ISODate } from "@/crm/lib/time";
-import { getCompany, getDefaultSchedule, getHolidaysBetween, publicHolidaySet } from "./company";
+import { cachedDepartmentStats, getCompany, getDefaultSchedule, getHolidaysBetween, publicHolidaySet } from "./company";
 import { attendanceExemptIds, monthSummary } from "./attendance";
-import { currentLeaveYear, getBalances, onLeaveOn } from "./leave";
+import { currentLeaveYear, getBalances } from "./leave";
 
-const ACTIVE = inArray(employees.employmentStatus, ["probation", "active", "notice"]);
+const ACTIVE_LIST = ["probation", "active", "notice"] as const;
+const ACTIVE_SET = new Set<string>(ACTIVE_LIST);
+const ACTIVE = inArray(employees.employmentStatus, [...ACTIVE_LIST]);
+
+type DeptItem = { label: string; value: number; href: string };
 
 /* ------------------------------------------------------------- personal */
 
@@ -41,8 +47,12 @@ export async function personalSummary(viewer: Viewer) {
   const emp = viewer.employee;
   if (!emp) return null;
 
-  // All independent reads, loaded together (the manager id comes from the viewer, not the profile row).
-  const [[profile], manager, month, balances, pendingLeave, myTasks, upcomingMeetings, holidays, activity] = await Promise.all([
+  const mgr = db
+    .select({ id: employees.id, name: sql<string>`${employees.firstName} || ' ' || ${employees.lastName}`.as("mgr_name") })
+    .from(employees)
+    .as("mgr");
+
+  const [profileRows, month, balances, pendingLeave, myTasks, upcomingMeetings, holidays, activity] = await Promise.all([
     db
       .select({
         designation: designations.title,
@@ -50,14 +60,13 @@ export async function personalSummary(viewer: Viewer) {
         joiningDate: employees.joiningDate,
         employmentStatus: employees.employmentStatus,
         workLocation: employees.workLocation,
+        manager: mgr.name,
       })
       .from(employees)
       .leftJoin(designations, eq(designations.id, employees.designationId))
       .leftJoin(departments, eq(departments.id, employees.departmentId))
+      .leftJoin(mgr, eq(mgr.id, employees.managerId))
       .where(eq(employees.id, emp.id)),
-    emp.managerId
-      ? db.query.employees.findFirst({ where: eq(employees.id, emp.managerId), columns: { firstName: true, lastName: true } })
-      : undefined,
     monthSummary(emp.id, startOfMonth(today), endOfMonth(today)),
     getBalances(emp.id),
     db
@@ -83,9 +92,10 @@ export async function personalSummary(viewer: Viewer) {
       .limit(6),
   ]);
 
+  const profile = profileRows[0];
   return {
     today,
-    profile: profile ? { ...profile, manager: manager ? `${manager.firstName} ${manager.lastName}`.trim() : null } : null,
+    profile: profile ? { ...profile, manager: profile.manager ? profile.manager.trim() : null } : null,
     month,
     balances,
     pendingLeave,
@@ -127,6 +137,15 @@ export async function celebrations(days = 30, employeeIds?: string[]) {
   const horizon = addDays(today, days);
   const conds = [ACTIVE];
   if (employeeIds) conds.push(inArray(employees.id, employeeIds.length ? employeeIds : ["00000000-0000-0000-0000-000000000000"]));
+  // Pre-filter to month-days in [today, horizon] in PostgreSQL (including 02-29 whenever 02-28 falls in range)
+  // so large directories don't transfer every employee row to Node.js.
+  if (days >= 0 && days < 365) {
+    const mmdd = new Set<string>();
+    for (let d = today; d <= horizon; d = addDays(d, 1)) mmdd.add(d.slice(5));
+    if (mmdd.has("02-28")) mmdd.add("02-29");
+    const list = [...mmdd];
+    conds.push(or(inArray(sql`to_char(${employees.dateOfBirth}, 'MM-DD')`, list), inArray(sql`to_char(${employees.joiningDate}, 'MM-DD')`, list))!);
+  }
   const rows = await db
     .select({ id: employees.id, firstName: employees.firstName, lastName: employees.lastName, photoFileId: employees.photoFileId, dateOfBirth: employees.dateOfBirth, joiningDate: employees.joiningDate })
     .from(employees)
@@ -157,101 +176,159 @@ async function workingDaysBack(today: ISODate, n: number) {
 }
 
 /** Headline people numbers for a set of employees (or everyone). */
-export async function peopleStats(scopeIds: string[] | "all") {
-  const company = await getCompany();
+export async function peopleStats(scopeIds: string[] | "all", opts: { includeRecords?: boolean } = {}) {
+  const includeRecords = opts.includeRecords ?? true;
+  const [company, exempt] = await Promise.all([getCompany(), attendanceExemptIds()]);
   const today = todayIn(company.timezone);
-  const inScope = scopeIds === "all" ? undefined : inArray(employees.id, scopeIds.length ? scopeIds : ["00000000-0000-0000-0000-000000000000"]);
-  const recScope = scopeIds === "all" ? undefined : inArray(attendanceRecords.employeeId, scopeIds.length ? scopeIds : ["00000000-0000-0000-0000-000000000000"]);
-  const empIdsForLeave = scopeIds === "all" ? undefined : scopeIds;
+  const thirtyDaysAgo = addDays(today, -30);
+  const emptyId = "00000000-0000-0000-0000-000000000000";
+  const inScope = scopeIds === "all" ? undefined : inArray(employees.id, scopeIds.length ? scopeIds : [emptyId]);
+  const recScope = scopeIds === "all" ? undefined : inArray(attendanceRecords.employeeId, scopeIds.length ? scopeIds : [emptyId]);
+  const leaveScope = scopeIds === "all" ? undefined : inArray(leaveRequests.employeeId, scopeIds.length ? scopeIds : [emptyId]);
+  const wfhScope = scopeIds === "all" ? undefined : inArray(wfhRequests.employeeId, scopeIds.length ? scopeIds : [emptyId]);
+  const exemptList = [...exempt];
 
-  const [[counts], allTodayRecs, leaveToday, wfhToday, activeIds, exempt] = await Promise.all([
-    // Total, active and new-joiner counts in one pass, with the same conditions as three separate counts.
+  const [empAggs, attSummary, leaveRows, wfhSummary] = await Promise.all([
     db
       .select({
         total: count(),
         active: sql<number>`count(*) filter (where ${ACTIVE})::int`,
-        joiners: sql<number>`count(*) filter (where ${and(ACTIVE, gte(employees.joiningDate, addDays(today, -30)))})::int`,
+        newJoiners: sql<number>`count(*) filter (where ${and(ACTIVE, gte(employees.joiningDate, thirtyDaysAgo))})::int`,
+        activeNonExempt: sql<number>`count(*) filter (where ${and(ACTIVE, exemptList.length ? notInArray(employees.id, exemptList) : undefined)})::int`,
       })
       .from(employees)
       .where(inScope),
-    db.select().from(attendanceRecords).where(and(eq(attendanceRecords.workDate, today), recScope)),
-    onLeaveOn(today, empIdsForLeave),
+    includeRecords
+      ? db
+          .select({
+            employeeId: attendanceRecords.employeeId,
+            checkInAt: attendanceRecords.checkInAt,
+            checkOutAt: attendanceRecords.checkOutAt,
+            workMode: attendanceRecords.workMode,
+            lateMinutes: attendanceRecords.lateMinutes,
+          })
+          .from(attendanceRecords)
+          .where(and(eq(attendanceRecords.workDate, today), recScope, exemptList.length ? notInArray(attendanceRecords.employeeId, exemptList) : undefined))
+      : db
+          .select({
+            checkedIn: sql<number>`count(*) filter (where ${attendanceRecords.checkInAt} is not null)::int`,
+            lateToday: sql<number>`count(*) filter (where ${attendanceRecords.lateMinutes} > 0)::int`,
+          })
+          .from(attendanceRecords)
+          .where(and(eq(attendanceRecords.workDate, today), recScope, exemptList.length ? notInArray(attendanceRecords.employeeId, exemptList) : undefined)),
     db
-      .select({ employeeId: wfhRequests.employeeId })
-      .from(wfhRequests)
-      .where(
-        and(
-          eq(wfhRequests.status, "approved"),
-          lte(wfhRequests.startDate, today),
-          gte(wfhRequests.endDate, today),
-          scopeIds === "all" ? undefined : inArray(wfhRequests.employeeId, scopeIds.length ? scopeIds : ["00000000-0000-0000-0000-000000000000"]),
-        ),
-      ),
-    db.select({ id: employees.id }).from(employees).where(and(ACTIVE, inScope)),
-    attendanceExemptIds(),
+      .select({ employeeId: leaveRequests.employeeId, employmentStatus: employees.employmentStatus })
+      .from(leaveRequests)
+      .innerJoin(employees, eq(employees.id, leaveRequests.employeeId))
+      .where(and(eq(leaveRequests.status, "approved"), lte(leaveRequests.startDate, today), gte(leaveRequests.endDate, today), leaveScope)),
+    includeRecords
+      ? db
+          .selectDistinct({ employeeId: wfhRequests.employeeId })
+          .from(wfhRequests)
+          .where(and(eq(wfhRequests.status, "approved"), lte(wfhRequests.startDate, today), gte(wfhRequests.endDate, today), wfhScope))
+      : db
+          .select({ n: sql<number>`count(distinct ${wfhRequests.employeeId})::int` })
+          .from(wfhRequests)
+          .where(and(eq(wfhRequests.status, "approved"), lte(wfhRequests.startDate, today), gte(wfhRequests.endDate, today), wfhScope)),
   ]);
-  // Exempt employees (CEOs) don't count towards check-in figures.
-  const todayRecs = allTodayRecs.filter((r) => !exempt.has(r.employeeId));
-  const leaveIds = new Set(leaveToday.map((l) => l.employeeId));
-  const expectedToday = activeIds.filter((e) => !exempt.has(e.id) && !leaveIds.has(e.id)).length;
+
+  const counts = empAggs[0];
+  const leaveByEmp = new Map<string, string>();
+  for (const l of leaveRows) leaveByEmp.set(l.employeeId, l.employmentStatus);
+  let activeNonExemptOnLeave = 0;
+  for (const [id, st] of leaveByEmp) {
+    if (ACTIVE_SET.has(st) && !exempt.has(id)) activeNonExemptOnLeave++;
+  }
+  const expectedToday = Math.max(0, (counts?.activeNonExempt ?? 0) - activeNonExemptOnLeave);
+
+  const todayRecords = includeRecords
+    ? (attSummary as { employeeId: string; checkInAt: Date | null; checkOutAt: Date | null; workMode: "office" | "remote"; lateMinutes: number }[])
+    : [];
+  const attAgg = !includeRecords ? (attSummary as { checkedIn: number; lateToday: number }[])[0] : undefined;
+  const wfhList = includeRecords ? (wfhSummary as { employeeId: string }[]) : [];
+  const wfhAgg = !includeRecords ? (wfhSummary as { n: number }[])[0] : undefined;
 
   return {
     today,
     total: counts?.total ?? 0,
     active: counts?.active ?? 0,
-    newJoiners: counts?.joiners ?? 0,
+    newJoiners: counts?.newJoiners ?? 0,
     /** Active, not on leave and not attendance-exempt: who should check in today. */
     expectedToday,
     exemptIds: exempt,
-    checkedIn: todayRecs.filter((r) => r.checkInAt).length,
-    lateToday: todayRecs.filter((r) => r.lateMinutes > 0).length,
-    onLeaveToday: new Set(leaveToday.map((l) => l.employeeId)).size,
-    wfhToday: new Set(wfhToday.map((w) => w.employeeId)).size,
-    todayRecords: todayRecs,
-    leaveTodayIds: new Set(leaveToday.map((l) => l.employeeId)),
-    wfhTodayIds: new Set(wfhToday.map((w) => w.employeeId)),
+    checkedIn: includeRecords ? todayRecords.filter((r) => r.checkInAt).length : (attAgg?.checkedIn ?? 0),
+    lateToday: includeRecords ? todayRecords.filter((r) => r.lateMinutes > 0).length : (attAgg?.lateToday ?? 0),
+    onLeaveToday: leaveByEmp.size,
+    wfhToday: includeRecords ? wfhList.length : (wfhAgg?.n ?? 0),
+    todayRecords,
+    leaveTodayIds: new Set(leaveByEmp.keys()),
+    wfhTodayIds: new Set(wfhList.map((w) => w.employeeId)),
   };
 }
 
 export async function departmentDistribution() {
-  const [rows, [unassigned]] = await Promise.all([
-    db
-      .select({ id: departments.id, name: departments.name, n: count(employees.id) })
-      .from(departments)
-      .leftJoin(employees, and(eq(employees.departmentId, departments.id), ACTIVE))
-      .where(eq(departments.isActive, true))
-      .groupBy(departments.id, departments.name),
-    db.select({ n: count() }).from(employees).where(and(ACTIVE, isNull(employees.departmentId))),
-  ]);
-  const list = rows.map((r) => ({ label: r.name, value: r.n, href: `/crm/employees?department=${r.id}` }));
-  if (unassigned?.n) list.push({ label: "No department", value: unassigned.n, href: "/crm/employees" });
-  return list.sort((a, b) => b.value - a.value);
+  return cachedDepartmentStats(async () => {
+    const rows = await unionAll(
+      db
+        .select({ id: sql<string | null>`${departments.id}::text`, name: departments.name, n: count(employees.id) })
+        .from(departments)
+        .leftJoin(employees, and(eq(employees.departmentId, departments.id), ACTIVE))
+        .where(eq(departments.isActive, true))
+        .groupBy(departments.id, departments.name),
+      db
+        .select({ id: sql<string | null>`null`, name: sql<string>`'No department'`, n: count() })
+        .from(employees)
+        .where(and(ACTIVE, isNull(employees.departmentId))),
+    );
+    const list: DeptItem[] = [];
+    for (const r of rows) {
+      if (r.id === null) {
+        if (r.n) list.push({ label: "No department", value: r.n, href: "/crm/employees" });
+      } else {
+        list.push({ label: r.name, value: r.n, href: `/crm/employees?department=${r.id}` });
+      }
+    }
+    return list.sort((a, b) => b.value - a.value);
+  });
 }
 
 /** Attendance rate (checked in / active headcount) for the last n working days. */
 export async function attendanceTrend(scopeIds: string[] | "all", n = 14) {
   const company = await getCompany();
   const today = todayIn(company.timezone);
-  // Exempt employees (CEOs) are left out of both sides of the rate.
-  const [days, exemptSet] = await Promise.all([workingDaysBack(today, n), attendanceExemptIds()]);
+  const [days, exempt] = await Promise.all([workingDaysBack(today, n), attendanceExemptIds()]);
   if (!days.length) return [];
-  const exempt = [...exemptSet];
-  const recScope = scopeIds === "all" ? undefined : inArray(attendanceRecords.employeeId, scopeIds.length ? scopeIds : ["00000000-0000-0000-0000-000000000000"]);
-  const empScope = scopeIds === "all" ? undefined : inArray(employees.id, scopeIds.length ? scopeIds : ["00000000-0000-0000-0000-000000000000"]);
-  const [rows, staff] = await Promise.all([
+  const exemptList = [...exempt];
+  const emptyId = "00000000-0000-0000-0000-000000000000";
+  const recScope = scopeIds === "all" ? undefined : inArray(attendanceRecords.employeeId, scopeIds.length ? scopeIds : [emptyId]);
+  const empScope = scopeIds === "all" ? undefined : inArray(employees.id, scopeIds.length ? scopeIds : [emptyId]);
+  const hcSelect = Object.fromEntries(
+    days.map((d, i) => [
+      `d${i}`,
+      sql<number>`count(*) filter (where ${employees.joiningDate} <= ${d} and (${employees.exitDate} is null or ${employees.exitDate} >= ${d}))::int`,
+    ]),
+  );
+
+  const [rows, [hc]] = await Promise.all([
     db
-      .select({ date: attendanceRecords.workDate, present: sql<number>`count(*) filter (where ${attendanceRecords.checkInAt} is not null)::int`, late: sql<number>`count(*) filter (where ${attendanceRecords.lateMinutes} > 0)::int` })
+      .select({
+        date: attendanceRecords.workDate,
+        present: sql<number>`count(*) filter (where ${attendanceRecords.checkInAt} is not null)::int`,
+        late: sql<number>`count(*) filter (where ${attendanceRecords.lateMinutes} > 0)::int`,
+      })
       .from(attendanceRecords)
-      .where(and(gte(attendanceRecords.workDate, days[0]!), lte(attendanceRecords.workDate, today), recScope, exempt.length ? notInArray(attendanceRecords.employeeId, exempt) : undefined))
+      .where(and(gte(attendanceRecords.workDate, days[0]!), lte(attendanceRecords.workDate, today), recScope, exemptList.length ? notInArray(attendanceRecords.employeeId, exemptList) : undefined))
       .groupBy(attendanceRecords.workDate),
     db
-      .select({ joiningDate: employees.joiningDate, exitDate: employees.exitDate })
+      .select(hcSelect)
       .from(employees)
-      .where(and(empScope, exempt.length ? notInArray(employees.id, exempt) : undefined)),
+      .where(and(empScope, exemptList.length ? notInArray(employees.id, exemptList) : undefined)),
   ]);
-  return days.map((d) => {
-    const r = rows.find((x) => x.date === d);
-    const headcount = staff.filter((s) => s.joiningDate <= d && (!s.exitDate || s.exitDate >= d)).length;
+
+  const byDate = new Map(rows.map((r) => [r.date, r]));
+  return days.map((d, i) => {
+    const r = byDate.get(d);
+    const headcount = Number(hc?.[`d${i}`] ?? 0);
     const present = r?.present ?? 0;
     return {
       label: `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`,
@@ -287,22 +364,25 @@ export async function leaveByType(scopeIds: string[] | "all") {
 
 export async function hrActionItems() {
   const company = await getCompany();
-  const today = todayIn(company.timezone);
-  const [[leave], [wfh], [corr], [resets], onboarding, [probation]] = await Promise.all([
-    db.select({ n: count() }).from(leaveRequests).where(eq(leaveRequests.status, "pending")),
-    db.select({ n: count() }).from(wfhRequests).where(eq(wfhRequests.status, "pending")),
-    db.select({ n: count() }).from(attendanceCorrections).where(eq(attendanceCorrections.status, "pending")),
-    db.select({ n: count() }).from(passwordResetRequests).where(eq(passwordResetRequests.status, "pending")),
-    db.selectDistinct({ id: onboardingTasks.employeeId }).from(onboardingTasks).where(isNull(onboardingTasks.completedAt)),
-    db.select({ n: count() }).from(employees).where(and(eq(employees.employmentStatus, "probation"), lte(employees.joiningDate, addDays(today, -90)))),
-  ]);
+  const probationCutoff = addDays(todayIn(company.timezone), -90);
+  const [counts] = await db
+    .select({
+      leave: sql<number>`(select count(*)::int from ${leaveRequests} where ${eq(leaveRequests.status, "pending")})`,
+      wfh: sql<number>`(select count(*)::int from ${wfhRequests} where ${eq(wfhRequests.status, "pending")})`,
+      corr: sql<number>`(select count(*)::int from ${attendanceCorrections} where ${eq(attendanceCorrections.status, "pending")})`,
+      resets: sql<number>`(select count(*)::int from ${passwordResetRequests} where ${eq(passwordResetRequests.status, "pending")})`,
+      onboarding: sql<number>`(select count(distinct ${onboardingTasks.employeeId})::int from ${onboardingTasks} where ${isNull(onboardingTasks.completedAt)})`,
+      probation: sql<number>`(select count(*)::int from ${employees} where ${and(eq(employees.employmentStatus, "probation"), lte(employees.joiningDate, probationCutoff))})`,
+    })
+    .from(companySettings)
+    .where(eq(companySettings.id, 1));
   return [
-    { key: "leave", label: "Leave requests awaiting approval", count: leave?.n ?? 0, href: "/crm/leave?tab=approvals" },
-    { key: "wfh", label: "Work-from-home requests awaiting approval", count: wfh?.n ?? 0, href: "/crm/wfh?tab=approvals" },
-    { key: "corrections", label: "Attendance corrections to review", count: corr?.n ?? 0, href: "/crm/attendance?tab=corrections" },
-    { key: "resets", label: "Password reset requests", count: resets?.n ?? 0, href: "/crm/settings/users?tab=requests" },
-    { key: "onboarding", label: "New joiners with onboarding in progress", count: onboarding.length, href: "/crm/recruitment?tab=onboarding" },
-    { key: "probation", label: "Employees past 90 days still on probation", count: probation?.n ?? 0, href: "/crm/employees?status=probation" },
+    { key: "leave", label: "Leave requests awaiting approval", count: counts?.leave ?? 0, href: "/crm/leave?tab=approvals" },
+    { key: "wfh", label: "Work-from-home requests awaiting approval", count: counts?.wfh ?? 0, href: "/crm/wfh?tab=approvals" },
+    { key: "corrections", label: "Attendance corrections to review", count: counts?.corr ?? 0, href: "/crm/attendance?tab=corrections" },
+    { key: "resets", label: "Password reset requests", count: counts?.resets ?? 0, href: "/crm/settings/users?tab=requests" },
+    { key: "onboarding", label: "New joiners with onboarding in progress", count: counts?.onboarding ?? 0, href: "/crm/recruitment?tab=onboarding" },
+    { key: "probation", label: "Employees past 90 days still on probation", count: counts?.probation ?? 0, href: "/crm/employees?status=probation" },
   ];
 }
 
@@ -330,10 +410,17 @@ export async function teamPendingApprovals(teamIds: string[]) {
   return { leave, wfh, corrections: corr?.n ?? 0 };
 }
 
-export async function teamOverview(viewer: Viewer) {
+export async function teamOverview(viewer: Viewer, precomputedTeamIds?: string[]) {
   if (!viewer.employee) return null;
-  const teamIds = await getTeamEmployeeIds(viewer.employee.id);
-  const [members, stats, approvals, taskCounts, reviewCounts] = await Promise.all([
+  const [teamIds, company, exempt] = await Promise.all([
+    precomputedTeamIds ? Promise.resolve(precomputedTeamIds) : getTeamEmployeeIds(viewer.employee.id),
+    getCompany(),
+    attendanceExemptIds(),
+  ]);
+  const today = todayIn(company.timezone);
+  const exemptList = [...exempt];
+
+  const [members, todayRecords, leaveRows, wfhRows, approvals, taskCounts, reviewCounts] = await Promise.all([
     teamIds.length
       ? db
           .select({ id: employees.id, firstName: employees.firstName, lastName: employees.lastName, photoFileId: employees.photoFileId, designation: designations.title, managerId: employees.managerId })
@@ -342,7 +429,30 @@ export async function teamOverview(viewer: Viewer) {
           .where(and(inArray(employees.id, teamIds), ACTIVE))
           .orderBy(asc(employees.firstName))
       : Promise.resolve([]),
-    peopleStats(teamIds),
+    teamIds.length
+      ? db
+          .select({
+            employeeId: attendanceRecords.employeeId,
+            checkInAt: attendanceRecords.checkInAt,
+            checkOutAt: attendanceRecords.checkOutAt,
+            workMode: attendanceRecords.workMode,
+            lateMinutes: attendanceRecords.lateMinutes,
+          })
+          .from(attendanceRecords)
+          .where(and(eq(attendanceRecords.workDate, today), inArray(attendanceRecords.employeeId, teamIds), exemptList.length ? notInArray(attendanceRecords.employeeId, exemptList) : undefined))
+      : Promise.resolve([]),
+    teamIds.length
+      ? db
+          .selectDistinct({ employeeId: leaveRequests.employeeId })
+          .from(leaveRequests)
+          .where(and(eq(leaveRequests.status, "approved"), lte(leaveRequests.startDate, today), gte(leaveRequests.endDate, today), inArray(leaveRequests.employeeId, teamIds)))
+      : Promise.resolve([]),
+    teamIds.length
+      ? db
+          .selectDistinct({ employeeId: wfhRequests.employeeId })
+          .from(wfhRequests)
+          .where(and(eq(wfhRequests.status, "approved"), lte(wfhRequests.startDate, today), gte(wfhRequests.endDate, today), inArray(wfhRequests.employeeId, teamIds)))
+      : Promise.resolve([]),
     teamPendingApprovals(teamIds),
     teamIds.length
       ? db.select({ status: tasks.status, n: count() }).from(tasks).where(inArray(tasks.assigneeId, teamIds)).groupBy(tasks.status)
@@ -352,20 +462,22 @@ export async function teamOverview(viewer: Viewer) {
       : Promise.resolve([] as { status: string; n: number }[]),
   ]);
 
-  const byId = new Map(stats.todayRecords.map((r) => [r.employeeId, r]));
+  const leaveTodayIds = new Set(leaveRows.map((l) => l.employeeId));
+  const wfhTodayIds = new Set(wfhRows.map((w) => w.employeeId));
+  const byId = new Map(todayRecords.map((r) => [r.employeeId, r]));
   const roster = members.map((m) => {
     const rec = byId.get(m.id);
-    const state = stats.exemptIds.has(m.id)
+    const state = exempt.has(m.id)
       ? "not_required"
-      : stats.leaveTodayIds.has(m.id)
+      : leaveTodayIds.has(m.id)
       ? "on_leave"
       : rec?.checkOutAt
         ? "checked_out"
         : rec?.checkInAt
-          ? rec.workMode === "remote" || stats.wfhTodayIds.has(m.id)
+          ? rec.workMode === "remote" || wfhTodayIds.has(m.id)
             ? "remote"
             : "in_office"
-          : stats.wfhTodayIds.has(m.id)
+          : wfhTodayIds.has(m.id)
             ? "wfh_not_in"
             : "not_in";
     return { ...m, name: `${m.firstName} ${m.lastName}`.trim(), direct: m.managerId === viewer.employee!.id, state, late: (rec?.lateMinutes ?? 0) > 0 };
@@ -375,7 +487,7 @@ export async function teamOverview(viewer: Viewer) {
   return {
     teamIds,
     roster,
-    stats,
+    stats: { onLeaveToday: leaveTodayIds.size },
     approvals,
     tasks: [
       { label: "To do", value: t("todo") },
@@ -390,11 +502,29 @@ export async function teamOverview(viewer: Viewer) {
 /* ------------------------------------------------------------------ admin */
 
 export async function adminOverview() {
-  const [usersByStatus, usersByRole, latestRun, [openJobs], pipeline, recentActivity] = await Promise.all([
-    db.select({ status: users.status, n: count() }).from(users).groupBy(users.status),
+  const [[userAndJobCounts], usersByRole, latestRunWithAgg, pipeline, recentActivity] = await Promise.all([
+    db
+      .select({
+        active: sql<number>`count(*) filter (where ${users.status} = 'active')::int`,
+        invited: sql<number>`count(*) filter (where ${users.status} = 'invited')::int`,
+        disabled: sql<number>`count(*) filter (where ${users.status} = 'disabled')::int`,
+        openJobs: sql<number>`(select count(*)::int from ${jobOpenings} where ${eq(jobOpenings.status, "open")})`,
+      })
+      .from(users),
     db.select({ role: roles.name, n: count(users.id) }).from(roles).leftJoin(users, and(eq(users.roleId, roles.id), ne(users.status, "disabled"))).groupBy(roles.name),
-    db.select().from(payrollRuns).orderBy(desc(payrollRuns.year), desc(payrollRuns.month)).limit(1),
-    db.select({ n: count() }).from(jobOpenings).where(eq(jobOpenings.status, "open")),
+    db
+      .select({
+        year: payrollRuns.year,
+        month: payrollRuns.month,
+        status: payrollRuns.status,
+        employees: count(payslips.id),
+        net: sql<string>`coalesce(sum(${payslips.netPay}), 0)`,
+      })
+      .from(payrollRuns)
+      .leftJoin(payslips, eq(payslips.runId, payrollRuns.id))
+      .groupBy(payrollRuns.id, payrollRuns.year, payrollRuns.month, payrollRuns.status)
+      .orderBy(desc(payrollRuns.year), desc(payrollRuns.month))
+      .limit(1),
     db.select({ stage: candidates.stage, n: count() }).from(candidates).innerJoin(jobOpenings, eq(jobOpenings.id, candidates.jobId)).where(ne(jobOpenings.status, "closed")).groupBy(candidates.stage),
     db
       .select({ id: auditLogs.id, summary: auditLogs.summary, action: auditLogs.action, createdAt: auditLogs.createdAt, actorEmail: users.email })
@@ -405,28 +535,26 @@ export async function adminOverview() {
       .limit(8),
   ]);
 
-  let payroll: { label: string; status: string; employees: number; net: number } | null = null;
-  const run = latestRun[0];
-  if (run) {
-    const [agg] = await db.select({ n: count(), net: sql<string>`coalesce(sum(${payslips.netPay}), 0)` }).from(payslips).where(eq(payslips.runId, run.id));
-    payroll = {
-      label: new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(run.year, run.month - 1, 1))),
-      status: run.status,
-      employees: agg?.n ?? 0,
-      net: Number(agg?.net ?? 0),
-    };
-  }
+  const run = latestRunWithAgg[0];
+  const payroll = run
+    ? {
+        label: new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(run.year, run.month - 1, 1))),
+        status: run.status,
+        employees: run.employees,
+        net: Number(run.net),
+      }
+    : null;
   const stage = (s: string) => pipeline.find((p) => p.stage === s)?.n ?? 0;
   return {
     users: {
-      active: usersByStatus.find((u) => u.status === "active")?.n ?? 0,
-      invited: usersByStatus.find((u) => u.status === "invited")?.n ?? 0,
-      disabled: usersByStatus.find((u) => u.status === "disabled")?.n ?? 0,
+      active: userAndJobCounts?.active ?? 0,
+      invited: userAndJobCounts?.invited ?? 0,
+      disabled: userAndJobCounts?.disabled ?? 0,
       byRole: usersByRole,
     },
     payroll,
     recruitment: {
-      openJobs: openJobs?.n ?? 0,
+      openJobs: userAndJobCounts?.openJobs ?? 0,
       pipeline: [
         { label: "Applied / screening", value: stage("applied") + stage("screening") },
         { label: "Interview", value: stage("interview") },
