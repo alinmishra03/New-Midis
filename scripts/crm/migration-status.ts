@@ -61,8 +61,10 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  const endpoint = u.hostname.split(".")[0].replace(/-pooler$/, "");
-  console.log(`\nTarget: Neon endpoint ${endpoint}, database "${u.pathname.slice(1)}", ${u.hostname.includes("-pooler") ? "POOLED (use the direct one to migrate)" : "direct"} connection`);
+  const target = u.hostname.endsWith(".neon.tech")
+    ? `Neon endpoint ${u.hostname.split(".")[0].replace(/-pooler$/, "")}`
+    : `host ${u.hostname} (NOT a Neon host)`;
+  console.log(`\nTarget: ${target}, database "${u.pathname.slice(1)}", ${u.hostname.includes("-pooler") ? "POOLED (use the direct one to migrate)" : "direct"} connection`);
 
   const journal = JSON.parse(fs.readFileSync(path.join(process.cwd(), "drizzle/meta/_journal.json"), "utf8")) as {
     entries: { tag: string; when: number }[];
