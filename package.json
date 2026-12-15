@@ -19,7 +19,8 @@
     "crm:create-admin": "tsx --conditions=react-server scripts/crm/create-admin.ts",
     "crm:preflight": "tsx scripts/crm/preflight.ts",
     "crm:test-email": "tsx --conditions=react-server scripts/crm/test-email-management.ts",
-    "crm:test-birthdays": "tsx --conditions=react-server scripts/crm/test-breaks-birthdays.ts"
+    "crm:test-birthdays": "tsx --conditions=react-server scripts/crm/test-breaks-birthdays.ts",
+    "crm:migration-status": "tsx scripts/crm/migration-status.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.17",

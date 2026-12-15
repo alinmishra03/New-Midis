@@ -31,6 +31,16 @@ Cron schedule (`vercel.json`): 03:30 UTC (09:00 IST), with a retry run at 06:30 
 
 Additive only: two enums (`break_type`, `birthday_email_status`) and two tables (`employee_break_schedules`, `employee_birthday_greetings`). No existing table, column or row is changed. Apply it before deploying the code. The Break Timings page needs its table; the popup fails closed (no greeting) without it.
 
+Applying it (Preview database `midis-crm-test` first, then Production `midis-crm-production`). Run these in your own PowerShell window from the repository root, using the **direct** (not pooled) connection string from the Neon console. Never paste it into chat:
+
+```powershell
+npm run crm:migration-status   # read-only: shows the Neon endpoint ID, applied/pending migrations, 0007 objects
+$env:DATABASE_URL = Read-Host -MaskInput "Direct connection string"
+npm run db:migrate             # applies only pending migrations (0007); 0000–0006 are skipped
+Remove-Item Env:DATABASE_URL
+npm run crm:migration-status   # expect all 8 applied and the four 0007 objects present
+```
+
 Rollback, only if the feature is withdrawn. **This deletes all break timings and greeting/email-tracking rows:**
 
 ```sql
