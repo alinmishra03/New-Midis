@@ -1,6 +1,6 @@
 /**
- * End-to-end checks for Break Timings, Birthdays, the birthday popup and the
- * automated birthday email.
+ * End-to-end checks for Birthdays, the birthday popup and the automated
+ * birthday email (and that the removed Break Timings feature stays gone).
  *
  *   npm run crm:test-birthdays
  *
@@ -68,7 +68,6 @@ async function main() {
   const { AppError } = await import("@/crm/lib/actions");
   const { visibleNav } = await import("@/crm/nav");
   const { createEmployeeWithAccount } = await import("@/crm/services/accounts");
-  const B = await import("@/crm/services/break-schedules");
   const BD = await import("@/crm/services/birthdays");
   const { runBirthdayWishes, birthdayIdempotencyKey, MAX_ATTEMPTS } = await import("@/crm/services/birthday-wishes");
   const { updateOwnPersonal, updatePersonal } = await import("@/crm/services/employees");
@@ -129,88 +128,13 @@ async function main() {
   console.log(`Company timezone: ${tz}`);
 
   /* ================================================================== */
-  section("1. Break schedules — access control (managed inside Attendance)");
+  section("1. Break Timings removed; sidebar");
   const navFor = (v: Viewer) => visibleNav(v.permissions, v.role.key).map((n) => n.key as string);
-  check("sidebar: no separate Break Timings item for any role", [vSa, vHr, vFin, vMgr, vEmp].every((v) => !navFor(v!).includes("breaks") && !navFor(v!).some((k) => k.includes("break"))));
+  check("sidebar: no Break Timings item for any role", [vSa, vHr, vFin, vMgr, vEmp].every((v) => !navFor(v!).some((k) => k.includes("break"))));
   check("sidebar: Super Admin and HR see Birthdays; Finance, Manager, Employee don't", navFor(vSa!).includes("birthdays") && navFor(vHr!).includes("birthdays") && [vFin, vMgr, vEmp].every((v) => !navFor(v!).includes("birthdays")));
   check("sidebar: everyone still sees Attendance", [vSa, vHr, vFin, vMgr, vEmp].every((v) => navFor(v!).includes("attendance")));
-  const lunch = { employeeId: emp.employeeId, breakType: "lunch" as const, label: null, startTime: "13:00", endTime: "13:45", effectiveFrom: null, isActive: true };
-  for (const [name, v] of [["HR", vHr], ["Finance", vFin], ["Manager", vMgr], ["Employee", vEmp]] as const) {
-    check(`${name} cannot create a break timing`, await rejects(B.createBreakSchedule(v!, lunch), ForbiddenError));
-  }
-  check("Employee cannot add a break timing even for themselves", await rejects(B.createBreakSchedule(vEmp!, { ...lunch, employeeId: emp.employeeId }), ForbiddenError));
-  check("nothing was written by the refused attempts", (await db.select().from(S.employeeBreakSchedules).where(eq(S.employeeBreakSchedules.employeeId, emp.employeeId))).length === 0);
-
-  section("2. Break Timings — Super Admin configuration");
-  const attendanceSnapshot = async () =>
-    JSON.stringify([
-      await db.select().from(S.workSchedules).orderBy(S.workSchedules.id),
-      await db.select().from(S.attendanceRecords).orderBy(S.attendanceRecords.id),
-      await db.select().from(S.attendanceBreaks).orderBy(S.attendanceBreaks.id),
-      await db.select({ id: S.employees.id, ws: S.employees.workScheduleId }).from(S.employees).orderBy(S.employees.id),
-    ]);
-  // Some attendance data to prove it is untouched.
-  await db.insert(S.attendanceRecords).values({ employeeId: emp.employeeId, workDate: "2026-12-01", checkInAt: new Date("2026-12-01T03:40:00Z"), checkOutAt: new Date("2026-12-01T12:30:00Z"), status: "present", workedMinutes: 470, breakMinutes: 60 });
-  const beforeAttendance = await attendanceSnapshot();
-  const lunchId = await B.createBreakSchedule(vSa!, lunch);
-  const teaId = await B.createBreakSchedule(vSa!, { ...lunch, breakType: "tea", label: "Evening tea", startTime: "16:30", endTime: "16:45" });
-  await B.createBreakSchedule(vSa!, { ...lunch, employeeId: emp2.employeeId, startTime: "14:00", endTime: "15:00" });
-  const night = await B.createBreakSchedule(vSa!, { ...lunch, employeeId: mgr.employeeId, breakType: "short", startTime: "23:45", endTime: "00:15" });
-  const allIds = [emp.employeeId, emp2.employeeId, mgr.employeeId, hr.employeeId, fin.employeeId];
-  const list = await B.breakSchedulesFor(vSa!, allIds);
-  const eshaRow = list.get(emp.employeeId)!;
-  const raviRow = list.get(emp2.employeeId)!;
-  const eshaCode = (await db.query.employees.findFirst({ where: eq(S.employees.id, emp.employeeId) }))!.employeeCode;
-  check("Super Admin can add several break periods for one employee", eshaRow.breaks.length === 2);
-  check("different employees have different break timings", raviRow.breaks.length === 1 && raviRow.breaks[0]!.startTime === "14:00" && raviRow.breaks[0]!.durationMinutes === 60 && eshaRow.breaks.find((b) => b.id === lunchId)!.durationMinutes === 45);
-  check("duration is computed by the server, including a break across midnight (30 min)", (await db.query.employeeBreakSchedules.findFirst({ where: eq(S.employeeBreakSchedules.id, night) }))!.durationMinutes === 30);
-  check("schedule shows last updated time and who updated", !!eshaRow.lastUpdatedAt && eshaRow.lastUpdatedByName === "Admin Tester", eshaRow.lastUpdatedByName);
-  check("employees without breaks have no schedule entry", !list.has(hr.employeeId) && !list.has(fin.employeeId));
-
-  // Viewing follows Attendance: HR (attendance.view_all) sees everyone, a manager their team, an employee only themselves.
-  await db.update(S.employees).set({ managerId: mgr.employeeId }).where(eq(S.employees.id, emp.employeeId));
-  const seen = async (v: Viewer) => [...(await B.breakSchedulesFor(v, allIds)).keys()].sort();
-  const hrSees = await seen(vHr!);
-  check("HR can view everyone's break schedules (read-only)", hrSees.includes(emp.employeeId) && hrSees.includes(emp2.employeeId) && hrSees.includes(mgr.employeeId), hrSees.length);
-  const mgrSees = await seen(vMgr!);
-  check("Manager sees their own and their team's schedules only", mgrSees.includes(emp.employeeId) && mgrSees.includes(mgr.employeeId) && !mgrSees.includes(emp2.employeeId), mgrSees.length);
-  const empSees = await seen(vEmp!);
-  check("Employee sees only their own schedule, even when asking for others", empSees.length === 1 && empSees[0] === emp.employeeId, empSees.length);
-  const finSees = await seen(vFin!);
-  check("Finance (no attendance view) sees no one else's schedule", !finSees.includes(emp.employeeId) && !finSees.includes(emp2.employeeId), finSees.length);
-  await db.update(S.employees).set({ managerId: null }).where(eq(S.employees.id, emp.employeeId));
-
-  check("an overlapping active break is refused", await rejects(B.createBreakSchedule(vSa!, { ...lunch, breakType: "short", startTime: "13:30", endTime: "14:00" }), AppError));
-  check("same times are allowed when the new one is inactive", typeof (await B.createBreakSchedule(vSa!, { ...lunch, isActive: false })) === "string");
-  check("same times are allowed for a different effective date (a later schedule)", typeof (await B.createBreakSchedule(vSa!, { ...lunch, effectiveFrom: "2027-01-01" })) === "string");
-  const parse = (o: Record<string, string>) => B.breakScheduleSchema.safeParse({ employeeId: emp.employeeId, breakType: "lunch", ...o });
-  check("validation: start equal to end is refused", !parse({ startTime: "13:00", endTime: "13:00" }).success);
-  check("validation: malformed time is refused", !parse({ startTime: "25:00", endTime: "13:00" }).success && !parse({ startTime: "1pm", endTime: "13:00" }).success);
-  check("validation: a break longer than 12 hours is refused", !parse({ startTime: "06:00", endTime: "19:00" }).success);
-  check("validation: unknown break type is refused", !B.breakScheduleSchema.safeParse({ employeeId: emp.employeeId, breakType: "nap", startTime: "13:00", endTime: "13:30" }).success);
-  check("database also refuses a malformed time", await rejects(db.insert(S.employeeBreakSchedules).values({ employeeId: emp.employeeId, breakType: "lunch", startTime: "9:00", endTime: "10:00", durationMinutes: 60 }), Error));
-
-  const lunchRow = (await db.query.employeeBreakSchedules.findFirst({ where: eq(S.employeeBreakSchedules.id, lunchId) }))!;
-  const r1 = await B.updateBreakSchedule(vSa!, lunchId, { ...lunch, startTime: "13:15", endTime: "14:00" }, lunchRow.updatedAt.toISOString());
-  check("Super Admin can edit a break", r1.changed && (await db.query.employeeBreakSchedules.findFirst({ where: eq(S.employeeBreakSchedules.id, lunchId) }))!.startTime === "13:15");
-  check("a stale edit (someone saved in between) is refused, not overwritten", await rejects(B.updateBreakSchedule(vSa!, lunchId, { ...lunch, startTime: "12:00", endTime: "12:30" }, lunchRow.updatedAt.toISOString()), AppError));
-  check("HR cannot edit a break", await rejects(B.updateBreakSchedule(vHr!, lunchId, lunch), ForbiddenError));
-  check("HR cannot deactivate a break", await rejects(B.updateBreakSchedule(vHr!, lunchId, { ...lunch, isActive: false }), ForbiddenError));
-  check("Employee cannot deactivate their own break", await rejects(B.updateBreakSchedule(vEmp!, lunchId, { ...lunch, isActive: false }), ForbiddenError));
-  check("Manager cannot edit a team member's break", await rejects(B.updateBreakSchedule(vMgr!, lunchId, { ...lunch, startTime: "12:00", endTime: "12:30" }), ForbiddenError));
-  check("a break can't be moved to another employee", await rejects(B.updateBreakSchedule(vSa!, teaId, { ...lunch, employeeId: emp2.employeeId }), AppError));
-  const teaInput = { ...lunch, breakType: "tea" as const, label: "Evening tea", startTime: "16:30", endTime: "16:45" };
-  const off = await B.updateBreakSchedule(vSa!, teaId, { ...teaInput, isActive: false });
-  check("Super Admin can deactivate a break", off.changed && (await db.query.employeeBreakSchedules.findFirst({ where: eq(S.employeeBreakSchedules.id, teaId) }))!.isActive === false);
-  const on = await B.updateBreakSchedule(vSa!, teaId, teaInput);
-  check("Super Admin can reactivate it", on.changed && (await db.query.employeeBreakSchedules.findFirst({ where: eq(S.employeeBreakSchedules.id, teaId) }))!.isActive === true);
-  check("inactive breaks stay visible in the schedule, marked inactive", (await B.breakSchedulesFor(vSa!, [emp.employeeId])).get(emp.employeeId)!.breaks.some((b) => !b.isActive));
-  const trail = await db.select().from(S.auditLogs).where(and(eq(S.auditLogs.entityId, emp.employeeId), sql`${S.auditLogs.action} like 'break_schedule.%'`)).orderBy(S.auditLogs.id);
-  const upd = trail.find((t) => t.action === "break_schedule.update");
-  const meta = upd?.metadata as { before: { startTime: string }; after: { startTime: string }; employeeCode: string } | undefined;
-  check("audit: creations and the edit are recorded with the Super Admin", trail.filter((t) => t.action === "break_schedule.create").length >= 2 && !!upd && trail.every((t) => t.actorUserId === sa.userId));
-  check("audit: previous and new timings, employee and timestamp recorded", meta?.before.startTime === "13:00" && meta.after.startTime === "13:15" && meta.employeeCode === eshaCode && !!upd?.createdAt, meta);
-  check("attendance records, attendance breaks, shifts and shift assignments are unchanged", (await attendanceSnapshot()) === beforeAttendance);
+  const attendanceActions = await import("@/app/crm/(app)/attendance/actions");
+  check("Attendance has no break-schedule save action any more", !("saveBreakAction" in attendanceActions));
 
   /* ================================================================== */
   section("3. Birthdays — access control and data");

@@ -10,13 +10,10 @@
  */
 import type { RoleKey } from "./permissions";
 
-/** Break Timings: view and edit employees' planned break periods. */
-export const BREAK_MANAGER_ROLES: readonly RoleKey[] = ["super_admin"];
 /** Birthdays: view every employee's birthday and add or correct it. */
 export const BIRTHDAY_MANAGER_ROLES: readonly RoleKey[] = ["super_admin", "hr"];
 
 const has = (roles: readonly string[], roleKey: string | null | undefined) => !!roleKey && roles.includes(roleKey);
 
-export const canManageBreaks = (viewer: { role: { key: string } }) => has(BREAK_MANAGER_ROLES, viewer.role.key);
 export const canManageBirthdays = (viewer: { role: { key: string } }) => has(BIRTHDAY_MANAGER_ROLES, viewer.role.key);
 export const roleAllows = has;

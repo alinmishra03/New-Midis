@@ -547,14 +547,12 @@ export const attendanceBreaks = pgTable(
 export const breakType = pgEnum("break_type", ["lunch", "tea", "short", "other"]);
 
 /**
- * Planned break periods per employee (Break Timings, Super Admin only).
- *
- * Configuration only: nothing in attendance reads this table, so check-in,
- * check-out, late, working-hours and the shift's break allowance
- * (work_schedules.break_allowance_minutes) are unaffected. An employee may have
- * several periods (lunch, tea…). Times are local wall-clock "HH:MM" in the
- * company timezone, like work_schedules; a period may cross midnight (night
- * shift), so the duration is computed by the server and stored with the row.
+ * Planned break periods per employee. The Break Timings feature that used this
+ * table was removed; nothing in the application reads or writes it any more.
+ * The table (created by migration 0007, together with the birthday table) is
+ * kept as it is: dropping it is a destructive change that needs explicit
+ * approval and its own migration. Keep this definition in step with the
+ * database until then, so a generated migration doesn't drop it by accident.
  */
 export const employeeBreakSchedules = pgTable(
   "employee_break_schedules",
