@@ -46,7 +46,7 @@ export function BirthdayDialog({ employee, dateOfBirth, today }: { employee: { i
       trigger={() => (
         <button type="button" onClick={openDialog} className={buttonClass(adding ? "secondary" : "ghost", "sm")} aria-label={`${adding ? "Add" : "Edit"} birthday for ${employee.name}`}>
           {adding ? <Plus /> : <Pencil />}
-          {adding ? "Add" : "Edit"}
+          <span className="hidden sm:inline">{adding ? "Add" : "Edit"}</span>
         </button>
       )}
     >

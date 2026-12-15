@@ -99,11 +99,11 @@ export default async function BirthdaysPage({ searchParams }: PageProps<"/crm/bi
         </FilterBar>
 
         {rows.length ? (
-          <Table className="[&_table]:min-w-[46rem]">
+          <Table className="[&_table]:min-w-0 sm:[&_table]:min-w-[46rem]">
             <THead>
               <tr>
                 <th>Employee</th>
-                <th>Employee ID</th>
+                <th className="hidden sm:table-cell">Employee ID</th>
                 <th className="hidden md:table-cell">Department</th>
                 <th>Birthday</th>
                 <th className="hidden sm:table-cell">Next</th>
@@ -116,11 +116,11 @@ export default async function BirthdaysPage({ searchParams }: PageProps<"/crm/bi
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="max-w-[18rem]">
-                    <PersonCell name={r.name} sub={r.designation ?? undefined} photoFileId={r.photoFileId} href={`/crm/employees/${r.id}`} />
+                    <PersonCell name={r.name} sub={<><span className="sm:hidden">{r.employeeCode}{r.designation ? " · " : ""}</span>{r.designation}</>} photoFileId={r.photoFileId} href={`/crm/employees/${r.id}`} />
                   </td>
-                  <td className="tabular text-c-muted">{r.employeeCode}</td>
+                  <td className="tabular hidden text-c-muted sm:table-cell">{r.employeeCode}</td>
                   <td className="hidden text-c-muted md:table-cell">{r.department ?? "—"}</td>
-                  <td className="tabular whitespace-nowrap">{r.dateOfBirth ? <span className="font-medium text-c-fg">{r.birthday}</span> : <span className="text-c-subtle">Not set</span>}</td>
+                  <td className="tabular sm:whitespace-nowrap">{r.dateOfBirth ? <span className="font-medium text-c-fg">{r.birthday}</span> : <span className="text-c-subtle">Not set</span>}</td>
                   <td className="hidden whitespace-nowrap sm:table-cell">{when(r.daysUntil, r.nextDate) ?? <span className="text-c-subtle">—</span>}</td>
                   <td className="text-right">
                     <BirthdayDialog employee={{ id: r.id, name: r.name, code: r.employeeCode }} dateOfBirth={r.dateOfBirth} today={today} />

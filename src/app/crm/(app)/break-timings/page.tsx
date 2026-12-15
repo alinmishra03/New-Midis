@@ -60,14 +60,14 @@ export default async function BreakTimingsPage({ searchParams }: PageProps<"/crm
         </FilterBar>
 
         {rows.length ? (
-          <Table className="[&_table]:min-w-[52rem]">
+          <Table className="[&_table]:min-w-0 sm:[&_table]:min-w-[52rem]">
             <THead>
               <tr>
                 <th>Employee</th>
-                <th>Employee ID</th>
+                <th className="hidden sm:table-cell">Employee ID</th>
                 <th>Break schedule</th>
                 <th className="hidden lg:table-cell">Last updated</th>
-                <th className="text-right">
+                <th className="hidden text-right sm:table-cell">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -76,14 +76,14 @@ export default async function BreakTimingsPage({ searchParams }: PageProps<"/crm
               {rows.map((r) => (
                 <tr key={r.id} className="align-top">
                   <td className="max-w-[16rem] !align-top">
-                    <PersonCell name={r.name} sub={[r.designation, r.department].filter(Boolean).join(" · ") || undefined} photoFileId={r.photoFileId} href={`/crm/employees/${r.id}`} />
+                    <PersonCell name={r.name} sub={<><span className="sm:hidden">{r.employeeCode}{r.designation || r.department ? " · " : ""}</span>{[r.designation, r.department].filter(Boolean).join(" · ")}</>} photoFileId={r.photoFileId} href={`/crm/employees/${r.id}`} />
                     {r.shift && (
                       <p className="mt-1.5 pl-11 text-xs text-c-subtle">
                         {shiftLabel(r.shift)} · allowance {formatMinutes(r.shift.breakAllowanceMinutes)}
                       </p>
                     )}
                   </td>
-                  <td className="tabular !align-top text-c-muted">{r.employeeCode}</td>
+                  <td className="tabular hidden !align-top text-c-muted sm:table-cell">{r.employeeCode}</td>
                   <td className="!align-top">
                     {r.breaks.length ? (
                       <ul className="space-y-1.5">
@@ -107,6 +107,9 @@ export default async function BreakTimingsPage({ searchParams }: PageProps<"/crm
                     ) : (
                       <span className="text-c-subtle">No break timings set</span>
                     )}
+                    <div className="mt-2 sm:hidden">
+                      <BreakDialog employee={{ id: r.id, name: r.name, code: r.employeeCode }} />
+                    </div>
                     {r.lastUpdatedAt && (
                       <p className="mt-2 text-xs text-c-subtle lg:hidden">
                         Updated {formatDateTime(r.lastUpdatedAt, company.timezone)}
@@ -124,7 +127,7 @@ export default async function BreakTimingsPage({ searchParams }: PageProps<"/crm
                       "—"
                     )}
                   </td>
-                  <td className="!align-top text-right">
+                  <td className="hidden !align-top text-right sm:table-cell">
                     <BreakDialog employee={{ id: r.id, name: r.name, code: r.employeeCode }} />
                   </td>
                 </tr>
