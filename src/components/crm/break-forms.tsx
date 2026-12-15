@@ -2,7 +2,7 @@
 
 import { ArrowRight, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
-import { saveBreakAction } from "@/app/crm/(app)/break-timings/actions";
+import { saveBreakAction } from "@/app/crm/(app)/attendance/actions";
 import { formatClock, formatMinutes, minutesFromHHMM } from "@/crm/lib/time";
 import { cn } from "@/lib/utils";
 import { ActionForm, CheckboxField, Dialog, FormActions, SelectField, SubmitButton, TextField } from "./forms";

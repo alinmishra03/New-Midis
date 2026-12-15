@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { CalendarDays, CalendarOff, Check, ChevronLeft, ChevronRight, CircleCheck, CircleDashed, Clock, Download, House, Timer, UserCheck, Users, X } from "lucide-react";
 import { CorrectionDialog, HrEditDialog } from "@/components/crm/attendance-forms";
+import { BreakSchedule } from "@/components/crm/break-schedule";
 import { ConfirmAction, inputClass } from "@/components/crm/forms";
 import { AutoCheckoutBadge, Badge, ButtonLink, Card, CardBody, CardHeader, EmptyState, PageHeader, PersonCell, StatCard, StatusBadge, Table, TBody, THead, Tabs, buttonClass } from "@/components/crm/ui";
 import { can, requireViewer, scopeFor } from "@/crm/auth/dal";
+import { canManageBreaks } from "@/crm/auth/feature-roles";
 import { isIsoDate, yearMonthOr } from "@/crm/lib/params";
 import { db } from "@/crm/db";
 import { employees, leaveRequests, wfhRequests } from "@/crm/db/schema";
 import { addDays, daysBetweenInclusive, endOfMonth, formatDate, formatDateShort, formatDateTime, formatMinutes, formatMonth, formatTime, isoWeekday, shiftLabel, startOfMonth, todayIn } from "@/crm/lib/time";
 import { attendanceForDay, monthSummary, recordsBetween } from "@/crm/services/attendance";
+import { breakSchedulesFor } from "@/crm/services/break-schedules";
 import { correctionConflict, listCorrections, mayReviewOwnCorrection } from "@/crm/services/attendance-corrections";
 import { getCompany, getHolidaysBetween, getScheduleForEmployee } from "@/crm/services/company";
 import { reviewCorrectionAction } from "./actions";
@@ -61,7 +65,7 @@ async function MyAttendance({ month }: { month: string }) {
   const to = endOfMonth(from);
   const empId = viewer.employee.id;
 
-  const [summary, recs, holidays, schedule, leaves, wfh, mine, employment] = await Promise.all([
+  const [summary, recs, holidays, schedule, leaves, wfh, mine, employment, breakSchedules] = await Promise.all([
     monthSummary(empId, from, to),
     recordsBetween([empId], from, to),
     getHolidaysBetween(from, to),
@@ -70,7 +74,9 @@ async function MyAttendance({ month }: { month: string }) {
     db.select().from(wfhRequests).where(and(eq(wfhRequests.employeeId, empId), eq(wfhRequests.status, "approved"), lte(wfhRequests.startDate, to), gte(wfhRequests.endDate, from))),
     listCorrections(viewer, "mine"),
     db.query.employees.findFirst({ where: eq(employees.id, empId), columns: { joiningDate: true, exitDate: true } }),
+    breakSchedulesFor(viewer, [empId]),
   ]);
+  const myBreaks = breakSchedules.get(empId);
   const byDate = new Map(recs.map((r) => [r.workDate, r]));
   const prev = startOfMonth(addDays(from, -1)).slice(0, 7);
   const next = addDays(to, 1).slice(0, 7);
@@ -143,6 +149,12 @@ async function MyAttendance({ month }: { month: string }) {
           }
         />
         <CardBody className="p-3 sm:p-5">
+          {myBreaks && (
+            <div className="mb-4 flex flex-col gap-1.5 border-b border-c-border pb-3 sm:flex-row sm:gap-4">
+              <p className="shrink-0 text-xs font-medium text-c-muted sm:pt-0.5">Break schedule</p>
+              <BreakSchedule employee={{ id: empId, name: viewer.employee.fullName, code: viewer.employee.employeeCode }} schedule={myBreaks} canEdit={false} timeZone={tz} />
+            </div>
+          )}
           <div className="grid grid-cols-7 gap-1 text-center text-2xs font-medium text-c-subtle sm:gap-2">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
               <div key={d} className="pb-1">
@@ -314,6 +326,9 @@ async function TeamDay({ date }: { date: string }) {
   const ids = scope.kind === "all" ? "all" : scope.employeeIds;
   const rows = await attendanceForDay(ids, date);
   const hrEdit = can(viewer, "attendance.manage");
+  // Configured break schedules (planned breaks), not the breaks recorded today. Only a Super Admin may change them.
+  const breakSchedules = await breakSchedulesFor(viewer, rows.map((r) => r.id));
+  const editBreaks = canManageBreaks(viewer);
   const present = rows.filter((r) => r.record?.checkInAt).length;
   const late = rows.filter((r) => (r.record?.lateMinutes ?? 0) > 0).length;
   const leave = rows.filter((r) => r.onLeave).length;
@@ -345,55 +360,82 @@ async function TeamDay({ date }: { date: string }) {
         <StatCard label="Remote" value={remote} icon={<House />} />
       </div>
       <Card>
-        <CardHeader title={formatDate(date)} description={`${rows.length} people`} />
+        <CardHeader title={formatDate(date)} description={`${rows.length} people · with each person's break schedule`} />
         {rows.length ? (
-          <Table>
+          <Table className="[&_table]:min-w-0 sm:[&_table]:min-w-[36rem]">
             <THead>
               <tr>
                 <th>Employee</th>
-                <th>Status</th>
-                <th>In</th>
-                <th>Out</th>
+                <th className="hidden sm:table-cell">Status</th>
+                <th className="hidden sm:table-cell">In</th>
+                <th className="hidden sm:table-cell">Out</th>
                 <th className="hidden md:table-cell">Worked</th>
+                <th className="hidden lg:table-cell">Break schedule</th>
                 {hrEdit && <th className="w-10"><span className="sr-only">Edit</span></th>}
               </tr>
             </THead>
             <TBody>
               {rows.map((r) => {
                 const rec = r.record;
-                return (
-                  <tr key={r.id}>
-                    <td>
-                      <PersonCell name={r.name} sub={`${r.employeeCode} · ${r.shift}`} photoFileId={r.photoFileId} href={`/crm/employees/${r.id}?tab=attendance`} />
-                    </td>
-                    <td>
-                      {rec?.checkInAt ? (
-                        <span className="flex flex-wrap gap-1">
-                          <StatusBadge status={rec.status === "incomplete" ? (date === today ? "in_progress" : "incomplete") : rec.status} label={rec.status === "incomplete" ? (date === today ? (rec.workMode === "remote" ? "Working remotely" : "In office") : "No check-out") : rec.status === "absent" ? "Short day" : undefined} />
-                          {rec.lateMinutes > 0 && <Badge tone="warning">Late {rec.lateMinutes}m</Badge>}
-                        </span>
-                      ) : r.onLeave ? (
-                        <Badge tone="info">{r.onLeave === "none" ? "On leave" : "Half-day leave"}</Badge>
-                      ) : r.wfh ? (
-                        <Badge>WFH · not in</Badge>
-                      ) : (
-                        <Badge>Not checked in</Badge>
-                      )}
-                    </td>
-                    <td className="tabular">{formatTime(rec?.checkInAt, tz)}</td>
-                    <td className="tabular">
-                      {formatTime(rec?.checkOutAt, tz)}
-                      {rec?.checkOutSource === "auto" && <AutoCheckoutBadge />}
-                    </td>
-                    <td className="tabular hidden md:table-cell">{rec ? formatMinutes(rec.workedMinutes) : "—"}</td>
-                    {hrEdit && (
-                      <td>
-                        {(r.id !== viewer.employee?.id || mayReviewOwnCorrection(viewer)) && (
-                          <HrEditDialog employeeId={r.id} name={r.name} date={date} checkIn={rec?.checkInAt ? formatTime(rec.checkInAt, tz) : ""} checkOut={rec?.checkOutAt ? formatTime(rec.checkOutAt, tz) : ""} />
-                        )}
-                      </td>
+                const who = { id: r.id, name: r.name, code: r.employeeCode };
+                const status = (
+                  <>
+                    {rec?.checkInAt ? (
+                      <span className="flex flex-wrap gap-1">
+                        <StatusBadge status={rec.status === "incomplete" ? (date === today ? "in_progress" : "incomplete") : rec.status} label={rec.status === "incomplete" ? (date === today ? (rec.workMode === "remote" ? "Working remotely" : "In office") : "No check-out") : rec.status === "absent" ? "Short day" : undefined} />
+                        {rec.lateMinutes > 0 && <Badge tone="warning">Late {rec.lateMinutes}m</Badge>}
+                      </span>
+                    ) : r.onLeave ? (
+                      <Badge tone="info">{r.onLeave === "none" ? "On leave" : "Half-day leave"}</Badge>
+                    ) : r.wfh ? (
+                      <Badge>WFH · not in</Badge>
+                    ) : (
+                      <Badge>Not checked in</Badge>
                     )}
-                  </tr>
+                    {rec?.checkInAt && (
+                      <span className="tabular mt-1 block text-xs text-c-muted sm:hidden">
+                        {formatTime(rec.checkInAt, tz)} – {rec.checkOutAt ? formatTime(rec.checkOutAt, tz) : "…"}
+                        {rec.checkOutSource === "auto" && " · auto"}
+                      </span>
+                    )}
+                  </>
+                );
+                return (
+                  <Fragment key={r.id}>
+                    {/* Below lg the schedule moves to a full-width line under the person (the row after), so phones need no sideways scroll. */}
+                    <tr className="max-lg:!border-b-0">
+                      <td className="max-sm:w-full max-sm:max-w-0 sm:max-w-[18rem]">
+                        <PersonCell name={r.name} sub={`${r.employeeCode} · ${r.shift}`} photoFileId={r.photoFileId} href={`/crm/employees/${r.id}?tab=attendance`} />
+                      </td>
+                      <td className="hidden sm:table-cell">{status}</td>
+                      <td className="tabular hidden sm:table-cell">{formatTime(rec?.checkInAt, tz)}</td>
+                      <td className="tabular hidden sm:table-cell">
+                        {formatTime(rec?.checkOutAt, tz)}
+                        {rec?.checkOutSource === "auto" && <AutoCheckoutBadge />}
+                      </td>
+                      <td className="tabular hidden md:table-cell">{rec ? formatMinutes(rec.workedMinutes) : "—"}</td>
+                      <td className="hidden min-w-[16rem] !align-top lg:table-cell">
+                        <BreakSchedule employee={who} schedule={breakSchedules.get(r.id)} canEdit={editBreaks} timeZone={tz} />
+                      </td>
+                      {hrEdit && (
+                        <td>
+                          {(r.id !== viewer.employee?.id || mayReviewOwnCorrection(viewer)) && (
+                            <HrEditDialog employeeId={r.id} name={r.name} date={date} checkIn={rec?.checkInAt ? formatTime(rec.checkInAt, tz) : ""} checkOut={rec?.checkOutAt ? formatTime(rec.checkOutAt, tz) : ""} />
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                    <tr className="lg:hidden">
+                      <td colSpan={7} className="!pt-0">
+                        <div className="space-y-2 pl-11">
+                          {/* Phones: today's status lives here too, so the name gets the row's width. */}
+                          <div className="sm:hidden">{status}</div>
+                          <p className="-mb-1 text-xs font-medium text-c-muted">Break schedule</p>
+                          <BreakSchedule employee={who} schedule={breakSchedules.get(r.id)} canEdit={editBreaks} timeZone={tz} />
+                        </div>
+                      </td>
+                    </tr>
+                  </Fragment>
                 );
               })}
             </TBody>

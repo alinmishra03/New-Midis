@@ -129,16 +129,16 @@ async function main() {
   console.log(`Company timezone: ${tz}`);
 
   /* ================================================================== */
-  section("1. Break Timings — access control");
-  const navFor = (v: Viewer) => visibleNav(v.permissions, v.role.key).map((n) => n.key);
-  check("sidebar: Super Admin sees Break Timings and Birthdays", navFor(vSa!).includes("breaks") && navFor(vSa!).includes("birthdays"));
-  check("sidebar: HR sees Birthdays but NOT Break Timings", navFor(vHr!).includes("birthdays") && !navFor(vHr!).includes("breaks"));
-  check("sidebar: Finance, Manager, Employee see neither", [vFin, vMgr, vEmp].every((v) => !navFor(v!).includes("breaks") && !navFor(v!).includes("birthdays")));
+  section("1. Break schedules — access control (managed inside Attendance)");
+  const navFor = (v: Viewer) => visibleNav(v.permissions, v.role.key).map((n) => n.key as string);
+  check("sidebar: no separate Break Timings item for any role", [vSa, vHr, vFin, vMgr, vEmp].every((v) => !navFor(v!).includes("breaks") && !navFor(v!).some((k) => k.includes("break"))));
+  check("sidebar: Super Admin and HR see Birthdays; Finance, Manager, Employee don't", navFor(vSa!).includes("birthdays") && navFor(vHr!).includes("birthdays") && [vFin, vMgr, vEmp].every((v) => !navFor(v!).includes("birthdays")));
+  check("sidebar: everyone still sees Attendance", [vSa, vHr, vFin, vMgr, vEmp].every((v) => navFor(v!).includes("attendance")));
   const lunch = { employeeId: emp.employeeId, breakType: "lunch" as const, label: null, startTime: "13:00", endTime: "13:45", effectiveFrom: null, isActive: true };
   for (const [name, v] of [["HR", vHr], ["Finance", vFin], ["Manager", vMgr], ["Employee", vEmp]] as const) {
-    check(`${name} cannot list break timings`, await rejects(B.listEmployeeBreaks(v!), ForbiddenError));
     check(`${name} cannot create a break timing`, await rejects(B.createBreakSchedule(v!, lunch), ForbiddenError));
   }
+  check("Employee cannot add a break timing even for themselves", await rejects(B.createBreakSchedule(vEmp!, { ...lunch, employeeId: emp.employeeId }), ForbiddenError));
   check("nothing was written by the refused attempts", (await db.select().from(S.employeeBreakSchedules).where(eq(S.employeeBreakSchedules.employeeId, emp.employeeId))).length === 0);
 
   section("2. Break Timings — Super Admin configuration");
@@ -156,16 +156,29 @@ async function main() {
   const teaId = await B.createBreakSchedule(vSa!, { ...lunch, breakType: "tea", label: "Evening tea", startTime: "16:30", endTime: "16:45" });
   await B.createBreakSchedule(vSa!, { ...lunch, employeeId: emp2.employeeId, startTime: "14:00", endTime: "15:00" });
   const night = await B.createBreakSchedule(vSa!, { ...lunch, employeeId: mgr.employeeId, breakType: "short", startTime: "23:45", endTime: "00:15" });
-  const list = await B.listEmployeeBreaks(vSa!);
-  const eshaRow = list.find((r) => r.id === emp.employeeId)!;
-  const raviRow = list.find((r) => r.id === emp2.employeeId)!;
+  const allIds = [emp.employeeId, emp2.employeeId, mgr.employeeId, hr.employeeId, fin.employeeId];
+  const list = await B.breakSchedulesFor(vSa!, allIds);
+  const eshaRow = list.get(emp.employeeId)!;
+  const raviRow = list.get(emp2.employeeId)!;
+  const eshaCode = (await db.query.employees.findFirst({ where: eq(S.employees.id, emp.employeeId) }))!.employeeCode;
   check("Super Admin can add several break periods for one employee", eshaRow.breaks.length === 2);
   check("different employees have different break timings", raviRow.breaks.length === 1 && raviRow.breaks[0]!.startTime === "14:00" && raviRow.breaks[0]!.durationMinutes === 60 && eshaRow.breaks.find((b) => b.id === lunchId)!.durationMinutes === 45);
   check("duration is computed by the server, including a break across midnight (30 min)", (await db.query.employeeBreakSchedules.findFirst({ where: eq(S.employeeBreakSchedules.id, night) }))!.durationMinutes === 30);
-  check("list shows employee ID, last updated time and who updated", eshaRow.employeeCode.length > 0 && !!eshaRow.lastUpdatedAt && eshaRow.lastUpdatedByName === "Admin Tester", eshaRow.lastUpdatedByName);
-  check("list shows the employee's shift for reference", !!eshaRow.shift?.name);
-  check("search by employee ID works", (await B.listEmployeeBreaks(vSa!, { q: eshaRow.employeeCode })).length === 1);
-  check("filter: employees without break timings", (await B.listEmployeeBreaks(vSa!, { show: "unconfigured" })).every((r) => r.breaks.length === 0));
+  check("schedule shows last updated time and who updated", !!eshaRow.lastUpdatedAt && eshaRow.lastUpdatedByName === "Admin Tester", eshaRow.lastUpdatedByName);
+  check("employees without breaks have no schedule entry", !list.has(hr.employeeId) && !list.has(fin.employeeId));
+
+  // Viewing follows Attendance: HR (attendance.view_all) sees everyone, a manager their team, an employee only themselves.
+  await db.update(S.employees).set({ managerId: mgr.employeeId }).where(eq(S.employees.id, emp.employeeId));
+  const seen = async (v: Viewer) => [...(await B.breakSchedulesFor(v, allIds)).keys()].sort();
+  const hrSees = await seen(vHr!);
+  check("HR can view everyone's break schedules (read-only)", hrSees.includes(emp.employeeId) && hrSees.includes(emp2.employeeId) && hrSees.includes(mgr.employeeId), hrSees.length);
+  const mgrSees = await seen(vMgr!);
+  check("Manager sees their own and their team's schedules only", mgrSees.includes(emp.employeeId) && mgrSees.includes(mgr.employeeId) && !mgrSees.includes(emp2.employeeId), mgrSees.length);
+  const empSees = await seen(vEmp!);
+  check("Employee sees only their own schedule, even when asking for others", empSees.length === 1 && empSees[0] === emp.employeeId, empSees.length);
+  const finSees = await seen(vFin!);
+  check("Finance (no attendance view) sees no one else's schedule", !finSees.includes(emp.employeeId) && !finSees.includes(emp2.employeeId), finSees.length);
+  await db.update(S.employees).set({ managerId: null }).where(eq(S.employees.id, emp.employeeId));
 
   check("an overlapping active break is refused", await rejects(B.createBreakSchedule(vSa!, { ...lunch, breakType: "short", startTime: "13:30", endTime: "14:00" }), AppError));
   check("same times are allowed when the new one is inactive", typeof (await B.createBreakSchedule(vSa!, { ...lunch, isActive: false })) === "string");
@@ -182,12 +195,21 @@ async function main() {
   check("Super Admin can edit a break", r1.changed && (await db.query.employeeBreakSchedules.findFirst({ where: eq(S.employeeBreakSchedules.id, lunchId) }))!.startTime === "13:15");
   check("a stale edit (someone saved in between) is refused, not overwritten", await rejects(B.updateBreakSchedule(vSa!, lunchId, { ...lunch, startTime: "12:00", endTime: "12:30" }, lunchRow.updatedAt.toISOString()), AppError));
   check("HR cannot edit a break", await rejects(B.updateBreakSchedule(vHr!, lunchId, lunch), ForbiddenError));
+  check("HR cannot deactivate a break", await rejects(B.updateBreakSchedule(vHr!, lunchId, { ...lunch, isActive: false }), ForbiddenError));
+  check("Employee cannot deactivate their own break", await rejects(B.updateBreakSchedule(vEmp!, lunchId, { ...lunch, isActive: false }), ForbiddenError));
+  check("Manager cannot edit a team member's break", await rejects(B.updateBreakSchedule(vMgr!, lunchId, { ...lunch, startTime: "12:00", endTime: "12:30" }), ForbiddenError));
   check("a break can't be moved to another employee", await rejects(B.updateBreakSchedule(vSa!, teaId, { ...lunch, employeeId: emp2.employeeId }), AppError));
+  const teaInput = { ...lunch, breakType: "tea" as const, label: "Evening tea", startTime: "16:30", endTime: "16:45" };
+  const off = await B.updateBreakSchedule(vSa!, teaId, { ...teaInput, isActive: false });
+  check("Super Admin can deactivate a break", off.changed && (await db.query.employeeBreakSchedules.findFirst({ where: eq(S.employeeBreakSchedules.id, teaId) }))!.isActive === false);
+  const on = await B.updateBreakSchedule(vSa!, teaId, teaInput);
+  check("Super Admin can reactivate it", on.changed && (await db.query.employeeBreakSchedules.findFirst({ where: eq(S.employeeBreakSchedules.id, teaId) }))!.isActive === true);
+  check("inactive breaks stay visible in the schedule, marked inactive", (await B.breakSchedulesFor(vSa!, [emp.employeeId])).get(emp.employeeId)!.breaks.some((b) => !b.isActive));
   const trail = await db.select().from(S.auditLogs).where(and(eq(S.auditLogs.entityId, emp.employeeId), sql`${S.auditLogs.action} like 'break_schedule.%'`)).orderBy(S.auditLogs.id);
   const upd = trail.find((t) => t.action === "break_schedule.update");
   const meta = upd?.metadata as { before: { startTime: string }; after: { startTime: string }; employeeCode: string } | undefined;
   check("audit: creations and the edit are recorded with the Super Admin", trail.filter((t) => t.action === "break_schedule.create").length >= 2 && !!upd && trail.every((t) => t.actorUserId === sa.userId));
-  check("audit: previous and new timings, employee and timestamp recorded", meta?.before.startTime === "13:00" && meta.after.startTime === "13:15" && meta.employeeCode === eshaRow.employeeCode && !!upd?.createdAt, meta);
+  check("audit: previous and new timings, employee and timestamp recorded", meta?.before.startTime === "13:00" && meta.after.startTime === "13:15" && meta.employeeCode === eshaCode && !!upd?.createdAt, meta);
   check("attendance records, attendance breaks, shifts and shift assignments are unchanged", (await attendanceSnapshot()) === beforeAttendance);
 
   /* ================================================================== */

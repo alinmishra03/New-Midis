@@ -1,9 +1,12 @@
 "use server";
 
 import { z } from "zod";
+import { ForbiddenError } from "@/crm/auth/dal";
+import { canManageBreaks } from "@/crm/auth/feature-roles";
 import { ok, parseForm, runAction, zId, type ActionState } from "@/crm/lib/actions";
 import { hrSetAttendance, requestCorrection, reviewCorrection } from "@/crm/services/attendance-corrections";
 import { checkIn, checkOut, endBreak, startBreak } from "@/crm/services/attendance";
+import { breakScheduleSchema, createBreakSchedule, updateBreakSchedule } from "@/crm/services/break-schedules";
 
 /** Self-service attendance. Timestamps are taken on the server inside the service. */
 export async function checkInAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -73,5 +76,25 @@ export async function hrSetAttendanceAction(_prev: ActionState, fd: FormData): P
     const input = parseForm(correctionSchema.extend({ employeeId: zId }), fd);
     await hrSetAttendance(viewer, input);
     return ok("Attendance updated. The change is in the audit log.");
+  });
+}
+
+/**
+ * Add or change one configured break period (the schedule shown in
+ * Attendance, not a break taken during a working day). Super Admin only:
+ * refused here before the form is read, and again by the service, whatever
+ * the browser sends.
+ */
+export async function saveBreakAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async (viewer) => {
+    if (!canManageBreaks(viewer)) throw new ForbiddenError("Only a Super Admin can change break timings.");
+    const input = parseForm(breakScheduleSchema, fd);
+    const { id, version } = parseForm(z.object({ id: z.uuid().optional(), version: z.string().max(40).optional() }), fd);
+    if (id) {
+      const r = await updateBreakSchedule(viewer, id, input, version ?? null);
+      return ok(r.changed ? "Break timing updated." : "No changes to save.");
+    }
+    await createBreakSchedule(viewer, input);
+    return ok("Break timing added.");
   });
 }

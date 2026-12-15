@@ -1,4 +1,4 @@
-import { BIRTHDAY_MANAGER_ROLES, BREAK_MANAGER_ROLES, roleAllows } from "@/crm/auth/feature-roles";
+import { BIRTHDAY_MANAGER_ROLES, roleAllows } from "@/crm/auth/feature-roles";
 import type { Permission, RoleKey } from "@/crm/auth/permissions";
 
 /**
@@ -13,7 +13,6 @@ export type NavKey =
   | "employees"
   | "birthdays"
   | "attendance"
-  | "breaks"
   | "leave"
   | "wfh"
   | "tasks"
@@ -32,7 +31,6 @@ export const NAV: { key: NavKey; label: string; href: string; requires?: Permiss
   { key: "employees", label: "Employees", href: "/crm/employees" },
   { key: "birthdays", label: "Birthdays", href: "/crm/birthdays", roles: BIRTHDAY_MANAGER_ROLES },
   { key: "attendance", label: "Attendance", href: "/crm/attendance" },
-  { key: "breaks", label: "Break Timings", href: "/crm/break-timings", roles: BREAK_MANAGER_ROLES },
   { key: "leave", label: "Leave Management", href: "/crm/leave" },
   { key: "wfh", label: "Work From Home", href: "/crm/wfh" },
   { key: "tasks", label: "Tasks & Projects", href: "/crm/tasks" },

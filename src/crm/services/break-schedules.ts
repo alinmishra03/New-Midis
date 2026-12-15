@@ -1,19 +1,22 @@
 import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db, type Tx } from "@/crm/db";
-import { departments, designations, employeeBreakSchedules, employees, users, workSchedules } from "@/crm/db/schema";
-import { ForbiddenError, type Viewer } from "@/crm/auth/dal";
+import { employeeBreakSchedules, employees, users } from "@/crm/db/schema";
+import { ForbiddenError, inScope, scopeFor, type Viewer } from "@/crm/auth/dal";
 import { canManageBreaks } from "@/crm/auth/feature-roles";
 import { AppError } from "@/crm/lib/actions";
 import { audit } from "@/crm/lib/audit";
 import { minutesFromHHMM } from "@/crm/lib/time";
 
 /**
- * Break Timings: each employee's planned break periods.
+ * Break schedules: each employee's planned break periods, shown and managed
+ * inside Attendance.
  *
- * Super Admin only — enforced here, on every read and write, not just by
- * hiding the page. HR and every other role get a ForbiddenError.
+ * Changing them is Super Admin only — enforced here on every write, not just
+ * by hiding buttons; every other role gets a ForbiddenError. Reading follows
+ * the Attendance viewing rules (breakSchedulesFor).
  *
  * Configuration only. Attendance (check-in/out, late, worked minutes, the
  * shift's break allowance) never reads these rows, so saving a break changes
@@ -34,7 +37,7 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const MAX_BREAK_MINUTES = 720;
 
 function assertBreakManager(viewer: Viewer) {
-  if (!canManageBreaks(viewer)) throw new ForbiddenError("Only a Super Admin can manage break timings.");
+  if (!canManageBreaks(viewer)) throw new ForbiddenError("Only a Super Admin can change break timings.");
 }
 
 /** Minutes from start to end; a period that ends "earlier" crosses midnight. 0 = start equals end. */
@@ -76,83 +79,50 @@ const describe = (r: Snapshot) => `${breakTypeLabel(r.breakType)}${r.label ? ` (
 /* ---------------------------------------------------------------- reads */
 
 export type BreakRow = Snapshot & { id: string; updatedAt: Date; updatedByName: string | null };
-export type EmployeeBreaks = {
-  id: string;
-  employeeCode: string;
-  name: string;
-  photoFileId: string | null;
-  department: string | null;
-  designation: string | null;
-  /** The employee's shift, for reference only (never changed here). */
-  shift: { name: string; startTime: string; endTime: string; breakAllowanceMinutes: number } | null;
+export type EmployeeBreakSchedule = {
+  /** Active periods first, then by start time. */
   breaks: BreakRow[];
   lastUpdatedAt: Date | null;
   lastUpdatedByName: string | null;
 };
 
-export async function listEmployeeBreaks(viewer: Viewer, filters: { q?: string; show?: "all" | "configured" | "unconfigured" } = {}): Promise<EmployeeBreaks[]> {
-  assertBreakManager(viewer);
-  const q = filters.q?.trim().toLowerCase();
-  const people = await db
-    .select({
-      id: employees.id,
-      employeeCode: employees.employeeCode,
-      firstName: employees.firstName,
-      lastName: employees.lastName,
-      photoFileId: employees.photoFileId,
-      department: departments.name,
-      designation: designations.title,
-      workScheduleId: employees.workScheduleId,
-    })
-    .from(employees)
-    .leftJoin(departments, eq(departments.id, employees.departmentId))
-    .leftJoin(designations, eq(designations.id, employees.designationId))
-    .where(inArray(employees.employmentStatus, ["probation", "active", "notice"]))
-    .orderBy(asc(employees.firstName), asc(employees.lastName));
-
-  const [rows, schedules] = await Promise.all([
-    people.length
-      ? db
-          .select({ row: employeeBreakSchedules, updatedByEmail: users.email, updatedByFirst: employees.firstName, updatedByLast: employees.lastName })
-          .from(employeeBreakSchedules)
-          .leftJoin(users, eq(users.id, employeeBreakSchedules.updatedById))
-          .leftJoin(employees, eq(employees.userId, users.id))
-          .where(inArray(employeeBreakSchedules.employeeId, people.map((p) => p.id)))
-          .orderBy(asc(employeeBreakSchedules.startTime))
-      : Promise.resolve([]),
-    db.select().from(workSchedules),
-  ]);
-  const defaultShift = schedules.find((s) => s.isDefault) ?? schedules[0] ?? null;
-  const byEmployee = new Map<string, BreakRow[]>();
+/**
+ * Configured break schedules for the given employees, shown inside Attendance.
+ *
+ * Reading follows the Attendance rules: a Super Admin, or anyone who can see
+ * everyone's attendance, gets every employee asked for; a manager gets their
+ * team; everyone else only themselves. Employees outside that scope are left
+ * out, whatever ids the caller passes. Changing a schedule is Super Admin only
+ * (see the writes below).
+ */
+export async function breakSchedulesFor(viewer: Viewer, employeeIds: string[]): Promise<Map<string, EmployeeBreakSchedule>> {
+  const out = new Map<string, EmployeeBreakSchedule>();
+  let ids = [...new Set(employeeIds)];
+  if (!canManageBreaks(viewer)) {
+    const scope = await scopeFor(viewer, "attendance.view_all", "attendance.view_team");
+    ids = ids.filter((id) => inScope(scope, id));
+  }
+  if (!ids.length) return out;
+  const editor = alias(employees, "editor");
+  const rows = await db
+    .select({ row: employeeBreakSchedules, updatedByEmail: users.email, updatedByFirst: editor.firstName, updatedByLast: editor.lastName })
+    .from(employeeBreakSchedules)
+    .leftJoin(users, eq(users.id, employeeBreakSchedules.updatedById))
+    .leftJoin(editor, eq(editor.userId, users.id))
+    .where(inArray(employeeBreakSchedules.employeeId, ids))
+    .orderBy(asc(employeeBreakSchedules.startTime));
   for (const r of rows) {
-    const list = byEmployee.get(r.row.employeeId) ?? [];
+    const entry = out.get(r.row.employeeId) ?? { breaks: [], lastUpdatedAt: null, lastUpdatedByName: null };
     const byName = r.updatedByFirst ? `${r.updatedByFirst} ${r.updatedByLast ?? ""}`.trim() : r.updatedByEmail;
-    list.push({ ...snapshot(r.row), id: r.row.id, updatedAt: r.row.updatedAt, updatedByName: byName ?? null });
-    byEmployee.set(r.row.employeeId, list);
+    const b: BreakRow = { ...snapshot(r.row), id: r.row.id, updatedAt: r.row.updatedAt, updatedByName: byName ?? null };
+    entry.breaks.push(b);
+    if (!entry.lastUpdatedAt || b.updatedAt > entry.lastUpdatedAt) {
+      entry.lastUpdatedAt = b.updatedAt;
+      entry.lastUpdatedByName = b.updatedByName;
+    }
+    out.set(r.row.employeeId, entry);
   }
-
-  const out: EmployeeBreaks[] = [];
-  for (const p of people) {
-    const name = `${p.firstName} ${p.lastName}`.trim();
-    if (q && !`${name} ${p.employeeCode} ${p.department ?? ""} ${p.designation ?? ""}`.toLowerCase().includes(q)) continue;
-    const breaks = (byEmployee.get(p.id) ?? []).sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.startTime.localeCompare(b.startTime));
-    if (filters.show === "configured" && !breaks.length) continue;
-    if (filters.show === "unconfigured" && breaks.length) continue;
-    const latest = breaks.reduce<BreakRow | null>((m, b) => (!m || b.updatedAt > m.updatedAt ? b : m), null);
-    const s = schedules.find((x) => x.id === p.workScheduleId) ?? defaultShift;
-    out.push({
-      id: p.id,
-      employeeCode: p.employeeCode,
-      name,
-      photoFileId: p.photoFileId,
-      department: p.department,
-      designation: p.designation,
-      shift: s ? { name: s.name, startTime: s.startTime, endTime: s.endTime, breakAllowanceMinutes: s.breakAllowanceMinutes } : null,
-      breaks,
-      lastUpdatedAt: latest?.updatedAt ?? null,
-      lastUpdatedByName: latest?.updatedByName ?? null,
-    });
-  }
+  for (const e of out.values()) e.breaks.sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.startTime.localeCompare(b.startTime));
   return out;
 }
 

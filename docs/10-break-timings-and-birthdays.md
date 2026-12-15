@@ -4,14 +4,14 @@
 
 | Feature | Who | Where |
 | --- | --- | --- |
-| Break Timings: planned break periods per employee (type, start/end, computed duration, optional effective date, active/inactive) | Super Admin only | `/crm/break-timings` |
+| Break schedules: planned break periods per employee (type, name, start/end, computed duration, optional effective date, active/inactive) | Changed by Super Admin only. Viewed under the Attendance rules: anyone who sees everyone's attendance (Super Admin, HR) sees all, a manager their team, an employee their own | Attendance → Everyone / My team ("Break schedule" column, add and edit for Super Admin), and Attendance → My attendance (own schedule). There is no separate page or sidebar item. |
 | Birthdays: today / next 30 days / all / missing; add or correct a date of birth | Super Admin and HR | `/crm/birthdays` |
 | Birthday greeting popup | Only the employee whose birthday it is | Every portal page, after load |
 | Automated birthday email | Only the employee whose birthday it is, at their official address | Vercel Cron `/api/cron/birthday-wishes` |
 
-Access is tied to the system role keys (`src/crm/auth/feature-roles.ts`), not to an editable permission, so it can't be granted to another role from Settings → Roles. Every page, Server Action and service function checks it on the server. Unauthorised users get the CRM's 404.
+Changing break schedules and managing birthdays are tied to the system role keys (`src/crm/auth/feature-roles.ts`), not to an editable permission, so they can't be granted to another role from Settings → Roles. Every page, Server Action (`saveBreakAction` in `src/app/crm/(app)/attendance/actions.ts`) and service function checks on the server, so a direct request from another role is refused even without the buttons. Unauthorised users get the CRM's 404 for Birthdays.
 
-Break timings are configuration only. Nothing in attendance reads them, so check-in and check-out, late marks, working hours, the shift's break allowance and the shift schedules are unchanged.
+Break schedules are configuration only and are separate from the breaks employees record during the day (Start break / End break, table `attendance_breaks`). Nothing in the attendance calculations reads them, so check-in and check-out, recorded breaks, late marks, working hours, the shift's break allowance and the shift schedules are unchanged.
 
 The official date of birth (existing column `employees.date_of_birth`) can now be changed only by HR or a Super Admin. An employee's own profile shows it read-only, and the server ignores it if submitted.
 
@@ -29,7 +29,7 @@ Cron schedule (`vercel.json`): 03:30 UTC (09:00 IST), with a retry run at 06:30 
 
 ## Migration `0007_break_timings_birthdays`
 
-Additive only: two enums (`break_type`, `birthday_email_status`) and two tables (`employee_break_schedules`, `employee_birthday_greetings`). No existing table, column or row is changed. Apply it before deploying the code. The Break Timings page needs its table; the popup fails closed (no greeting) without it.
+Additive only: two enums (`break_type`, `birthday_email_status`) and two tables (`employee_break_schedules`, `employee_birthday_greetings`). No existing table, column or row is changed. **Apply it before deploying the code:** Attendance reads its table to show break schedules, so without it the Attendance page itself errors (this is what caused the "Break Timings" error on Preview before 0007 was applied there); the popup fails closed (no greeting) without it.
 
 Applying it (Preview database `midis-crm-test` first, then Production `midis-crm-production`). Run these in your own PowerShell window from the repository root, using the **direct** (not pooled) connection string from the Neon console. Never paste it into chat:
 

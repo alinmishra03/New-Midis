@@ -11,7 +11,6 @@ import {
   ChevronDown,
   CircleCheck,
   Clock,
-  Coffee,
   FileText,
   House,
   LayoutDashboard,
@@ -48,7 +47,6 @@ const ICONS: Record<NavKey, typeof Users> = {
   employees: Users,
   birthdays: Cake,
   attendance: Clock,
-  breaks: Coffee,
   leave: CalendarOff,
   wfh: House,
   tasks: ListChecks,
@@ -83,7 +81,7 @@ function isActive(pathname: string, href: string) {
  */
 const SECTIONS: { label: string | null; keys: NavKey[] }[] = [
   { label: null, keys: ["dashboard"] },
-  { label: "People", keys: ["employees", "birthdays", "attendance", "breaks", "leave", "wfh"] },
+  { label: "People", keys: ["employees", "birthdays", "attendance", "leave", "wfh"] },
   { label: "Work", keys: ["tasks"] },
   { label: "HR & Finance", keys: ["payroll", "performance", "recruitment"] },
   { label: "Company", keys: ["documents", "calendar", "announcements"] },
