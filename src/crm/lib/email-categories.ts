@@ -28,7 +28,7 @@ export type AdminCategoryKey =
   | "system";
 
 /** Categories that only ever carry employee-facing or test mail (never admin notifications). */
-export type EmailOnlyCategoryKey = "account_security" | "test";
+export type EmailOnlyCategoryKey = "account_security" | "birthday" | "test";
 export type EmailCategoryKey = AdminCategoryKey | EmailOnlyCategoryKey | "external";
 
 export const ADMIN_CATEGORIES: { key: AdminCategoryKey; label: string; description: string }[] = [
@@ -50,6 +50,8 @@ export const ADMIN_CATEGORIES: { key: AdminCategoryKey; label: string; descripti
 export const EMAIL_CATEGORIES: { key: EmailCategoryKey; label: string }[] = [
   ...ADMIN_CATEGORIES.map(({ key, label }) => ({ key, label })),
   { key: "account_security", label: "Password resets and security notices" },
+  // Sent only to the employee whose birthday it is (services/birthday-wishes.ts); never to admins.
+  { key: "birthday", label: "Birthday wishes" },
   { key: "test", label: "Test emails" },
   // Found in the Resend account, but not sent by a CRM event recorded in this log.
   { key: "external", label: "External / Resend" },
@@ -120,6 +122,7 @@ export const WORKFLOW_EMAILS: { action: string; category: EmailCategoryKey; modu
   { action: "wfh.submitted", category: "wfh", module: "Work From Home", label: "WFH request needs review", to: "The manager and HR who can approve it" },
   { action: "wfh.approved", category: "wfh", module: "Work From Home", label: "WFH approved", to: "The employee who asked" },
   { action: "wfh.rejected", category: "wfh", module: "Work From Home", label: "WFH rejected", to: "The employee who asked" },
+  { action: "birthday.wish", category: "birthday", module: "Birthdays", label: "Employee birthday wish (automatic, once a year)", to: "The employee whose birthday it is" },
 ];
 
 export const EMAIL_STATUSES = ["pending", "scheduled", "accepted", "delivered", "delivery_delayed", "bounced", "complained", "failed", "suppressed", "canceled"] as const;

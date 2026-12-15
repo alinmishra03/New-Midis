@@ -50,6 +50,20 @@
       "when": 1796882440285,
       "tag": "0006_email_resend_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797311053539,
+      "tag": "0007_break_timings_birthdays",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797333280831,
+      "tag": "0008_remove_break_timings",
+      "breakpoints": true
     }
   ]
 }

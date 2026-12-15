@@ -544,6 +544,13 @@ export const attendanceBreaks = pgTable(
   ],
 );
 
+/*
+ * The removed Break Timings feature's table (employee_break_schedules) and enum
+ * (break_type), created by migration 0007, are dropped by migration 0008. 0008
+ * refuses to run, changing nothing, on a database where the table still holds
+ * rows, so recorded break schedules are never deleted by a migration.
+ */
+
 /** Employee-requested corrections. Approved ones are applied and keep the before/after values. */
 export const attendanceCorrections = pgTable(
   "attendance_corrections",
@@ -1385,6 +1392,54 @@ export const emailSyncState = pgTable("email_sync_state", {
   importedTotal: integer("imported_total").notNull().default(0),
   updatedAt: updatedAt(),
 });
+
+/* ========================================================================== */
+/* Birthday greetings (in-portal popup and the automated birthday email)       */
+/* ========================================================================== */
+
+/**
+ * pending = not attempted yet · sending = claimed by a run (in flight) ·
+ * sent = Resend accepted it · failed = will be retried · skipped = will not be
+ * sent (e.g. invalid address); the reason is in email_last_error.
+ */
+export const birthdayEmailStatus = pgEnum("birthday_email_status", ["pending", "sending", "sent", "failed", "skipped"]);
+
+/**
+ * One row per employee per birthday year. The unique key is what guarantees
+ * at most one automated birthday email a year: a run must claim the row
+ * (pending/failed → sending, in one UPDATE) before it may call Resend, so
+ * concurrent or repeated cron runs can't both send. The email itself is
+ * recorded in email_messages like every CRM email (email_message_id).
+ * The popup columns make "shown / dismissed" survive devices and browsers.
+ */
+export const employeeBirthdayGreetings = pgTable(
+  "employee_birthday_greetings",
+  {
+    id: id(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    /** The calendar year of the celebration. */
+    birthdayYear: smallint("birthday_year").notNull(),
+    /** The day celebrated in the company timezone (28 Feb for a 29 Feb birthday in a non-leap year). */
+    celebratedOn: date("celebrated_on").notNull(),
+    popupFirstShownAt: ts("popup_first_shown_at"),
+    popupDismissedAt: ts("popup_dismissed_at"),
+    emailStatus: birthdayEmailStatus("email_status").notNull().default("pending"),
+    emailAttempts: smallint("email_attempts").notNull().default(0),
+    /** When the current/last run claimed the send; a stale claim can be taken over. */
+    emailClaimedAt: ts("email_claimed_at"),
+    emailSentAt: ts("email_sent_at"),
+    emailLastError: text("email_last_error"),
+    emailMessageId: uuid("email_message_id").references(() => emailMessages.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("employee_birthday_greetings_employee_year_uq").on(t.employeeId, t.birthdayYear),
+    index("employee_birthday_greetings_celebrated_idx").on(t.celebratedOn),
+  ],
+);
 
 /** Per-category switch for admin notifications. No row = enabled (the default). Keys: crm/lib/email-categories.ts. */
 export const adminNotificationCategories = pgTable("admin_notification_categories", {

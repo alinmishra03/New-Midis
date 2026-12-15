@@ -5,6 +5,7 @@ import { PersonalForm, PhotoUpload } from "@/components/crm/employee-forms";
 import { ChangePasswordForm } from "@/components/crm/profile-forms";
 import { Avatar, Card, CardBody, CardHeader, DescriptionList, EmptyState, PageHeader, StatusBadge } from "@/components/crm/ui";
 import { requireViewer } from "@/crm/auth/dal";
+import { canManageBirthdays } from "@/crm/auth/feature-roles";
 import { formatDate } from "@/crm/lib/time";
 import { getEmployeeProfile } from "@/crm/services/employees";
 
@@ -90,7 +91,7 @@ export default async function ProfilePage() {
         <div className="space-y-4 lg:col-span-2">
           <Card>
             <CardHeader title="Personal details" description="Visible only to you and HR." />
-            <CardBody>{personal && <PersonalForm employeeId={basic.id} values={{ ...personal, phone: basic.phone, skills: basic.skills, bio: basic.bio }} />}</CardBody>
+            <CardBody>{personal && <PersonalForm employeeId={basic.id} canEditBirthday={canManageBirthdays(viewer)} values={{ ...personal, phone: basic.phone, skills: basic.skills, bio: basic.bio }} />}</CardBody>
           </Card>
           <Card>
             <CardHeader title="Change password" description="Changing it signs you out on every other device." />

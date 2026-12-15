@@ -188,6 +188,12 @@ export function formatRelative(instant: Date, now = new Date()): string {
   return DATE_FMT.format(instant);
 }
 
+const BIRTHDAY_FMT = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "long", timeZone: "UTC" });
+/** "05 March" — a birthday as day and month only (never the year or an age). */
+export function formatBirthday(s: ISODate | null | undefined): string {
+  return s ? BIRTHDAY_FMT.format(parseISODate(s)) : "—";
+}
+
 /** Next occurrence (today or later) of a month-day, for birthdays and anniversaries. */
 export function nextAnniversary(dateOfEvent: ISODate, today: ISODate): { date: ISODate; years: number } {
   const [ey, em, ed] = dateOfEvent.split("-").map(Number) as [number, number, number];

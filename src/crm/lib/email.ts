@@ -311,6 +311,36 @@ export function adminNotificationEmail(p: { categoryLabel: string; headline: str
   return { subject: subjectLine(`[${p.companyName} CRM] ${p.headline}`), html, text };
 }
 
+/**
+ * The automated birthday wish (services/birthday-wishes.ts), to the employee
+ * only. Same frame as the other CRM emails (560px card, orange bar, footer);
+ * a single fluid column, so it reads on a phone. No links, nothing sensitive.
+ */
+export function birthdayEmail(p: { firstName: string }) {
+  const name = subjectLine(p.firstName) || "there";
+  const paragraphs = [
+    "Wishing you a very Happy Birthday!",
+    "Everyone at MIDIS wishes you a wonderful day filled with happiness, positivity, and memorable moments.",
+    "Thank you for being a valuable part of our team. May the year ahead bring you continued growth, success, and exciting opportunities.",
+    "Enjoy your special day!",
+  ];
+  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f5f5f4;font-family:Arial,Helvetica,sans-serif;color:#1c1917">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;border:1px solid #e7e5e4">
+<tr><td style="height:6px;background:#f08a1c;border-radius:12px 12px 0 0"></td></tr>
+<tr><td style="padding:28px 32px">
+<p style="margin:0 0 4px;font-size:13px;color:#78716c">MIDIS Employee Portal</p>
+<h1 style="margin:0 0 18px;font-size:22px;line-height:1.3">&#127881; Happy Birthday, ${esc(name)}!</h1>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.55">Dear ${esc(name)},</p>
+${paragraphs.map((t) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.55">${esc(t)}</p>`).join("\n")}
+<p style="margin:22px 0 0;font-size:15px;line-height:1.55">Warm regards,<br><strong>Team MIDIS</strong></p>
+</td></tr></table>
+<p style="font-size:11px;color:#a8a29e;margin:16px 0 0">Sent by MIDIS · Reply to this email to reach ${esc(EXPECTED_REPLY_TO)}</p>
+</td></tr></table></body></html>`;
+  const text = [`Dear ${name},`, "", ...paragraphs.flatMap((t) => [t, ""]), "Warm regards,", "Team MIDIS"].join("\n");
+  return { subject: subjectLine(`Happy Birthday, ${name}! | MIDIS`), html, text };
+}
+
 export type RequestKind = "leave" | "wfh";
 const kindLabel = (k: RequestKind, typeName?: string | null) => (k === "leave" ? typeName || "Leave" : "Work from home");
 
