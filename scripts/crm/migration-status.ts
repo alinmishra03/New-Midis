@@ -7,8 +7,10 @@
  * with hidden input (or reads DATABASE_URL), opens a READ ONLY transaction,
  * and prints only non-secret facts: the Neon endpoint ID and database name
  * (compare them with the Neon console to be sure of the target), which
- * migrations in ./drizzle are applied or pending, and whether the objects of
- * 0007_break_timings_birthdays exist.
+ * migrations in ./drizzle are applied or pending, whether the Birthday
+ * objects (0007) exist, and whether the Break Timings objects that 0007
+ * created and 0008_remove_break_timings drops are still there, with their row
+ * count (0008 refuses to run while that table holds rows).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -94,13 +96,17 @@ async function main() {
         exists(select 1 from pg_type where typname = 'break_type') as break_type,
         exists(select 1 from pg_type where typname = 'birthday_email_status') as email_status`)
     ).rows[0];
-    console.log("\n0007 objects:");
-    console.log(`  table employee_break_schedules     ${objs.breaks ? "exists" : "missing"}`);
+    const breakRows: number | null = objs.breaks
+      ? (await client.query("select count(*)::int as n from public.employee_break_schedules")).rows[0].n
+      : null;
+    console.log("\nBirthday objects (created by 0007, kept):");
     console.log(`  table employee_birthday_greetings  ${objs.greetings ? "exists" : "missing"}`);
-    console.log(`  enum  break_type                   ${objs.break_type ? "exists" : "missing"}`);
     console.log(`  enum  birthday_email_status        ${objs.email_status ? "exists" : "missing"}`);
+    console.log("Break Timings objects (created by 0007, dropped by 0008):");
+    console.log(`  table employee_break_schedules     ${objs.breaks ? `exists, ${breakRows} row(s)${breakRows ? " (0008 will refuse to run)" : ""}` : "missing"}`);
+    console.log(`  enum  break_type                   ${objs.break_type ? "exists" : "missing"}`);
     const counts = (await client.query("select (select count(*) from employees)::int as employees, (select count(*) from users)::int as users")).rows[0];
-    console.log(`\nExisting rows (unchanged by 0007): employees=${counts.employees}, users=${counts.users}`);
+    console.log(`\nExisting rows (unchanged by these migrations): employees=${counts.employees}, users=${counts.users}`);
     await client.query("ROLLBACK");
   } finally {
     client.release();

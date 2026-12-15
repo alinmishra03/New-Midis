@@ -544,45 +544,12 @@ export const attendanceBreaks = pgTable(
   ],
 );
 
-export const breakType = pgEnum("break_type", ["lunch", "tea", "short", "other"]);
-
-/**
- * Planned break periods per employee. The Break Timings feature that used this
- * table was removed; nothing in the application reads or writes it any more.
- * The table (created by migration 0007, together with the birthday table) is
- * kept as it is: dropping it is a destructive change that needs explicit
- * approval and its own migration. Keep this definition in step with the
- * database until then, so a generated migration doesn't drop it by accident.
+/*
+ * The removed Break Timings feature's table (employee_break_schedules) and enum
+ * (break_type), created by migration 0007, are dropped by migration 0008. 0008
+ * refuses to run, changing nothing, on a database where the table still holds
+ * rows, so recorded break schedules are never deleted by a migration.
  */
-export const employeeBreakSchedules = pgTable(
-  "employee_break_schedules",
-  {
-    id: id(),
-    employeeId: uuid("employee_id")
-      .notNull()
-      .references(() => employees.id, { onDelete: "cascade" }),
-    breakType: breakType("break_type").notNull(),
-    /** Optional display name, e.g. "Evening tea". */
-    label: text("label"),
-    startTime: text("start_time").notNull(),
-    endTime: text("end_time").notNull(),
-    durationMinutes: smallint("duration_minutes").notNull(),
-    /** First day the period applies; null = no particular start date. */
-    effectiveFrom: date("effective_from"),
-    isActive: boolean("is_active").notNull().default(true),
-    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
-    updatedById: uuid("updated_by_id").references(() => users.id, { onDelete: "set null" }),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  (t) => [
-    index("employee_break_schedules_employee_idx").on(t.employeeId),
-    check("employee_break_schedules_start_format", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
-    check("employee_break_schedules_end_format", sql`${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
-    check("employee_break_schedules_not_empty", sql`${t.startTime} <> ${t.endTime}`),
-    check("employee_break_schedules_duration", sql`${t.durationMinutes} between 1 and 720`),
-  ],
-);
 
 /** Employee-requested corrections. Approved ones are applied and keep the before/after values. */
 export const attendanceCorrections = pgTable(
