@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/crm/db";
 import { authTokens, departments, designations, employees, roles, salaryStructures, users, workSchedules } from "@/crm/db/schema";
 import { can, ForbiddenError, isInTeam, type Viewer } from "@/crm/auth/dal";
+import { canManageBirthdays } from "@/crm/auth/feature-roles";
 import { deleteAllSessionsForUser } from "@/crm/auth/session";
 import { AppError, ValidationError } from "@/crm/lib/actions";
 import { audit } from "@/crm/lib/audit";
@@ -433,10 +434,22 @@ export async function updateEmployee(viewer: Viewer, employeeId: string, input: 
   // A role change takes effect on the user's next request (permissions are read per request).
 }
 
+/**
+ * The official date of birth is managed by HR and Super Admins (Birthdays):
+ * anyone else's submission never changes it (and an absent field never clears it).
+ */
+function withoutBirthdayUnlessManager(viewer: Viewer, input: z.infer<typeof personalSchema>) {
+  if (canManageBirthdays(viewer)) return input;
+  const { dateOfBirth, ...rest } = input;
+  void dateOfBirth;
+  return rest;
+}
+
 /** Self-service: the fields an employee may change on their own profile. */
-export async function updateOwnPersonal(viewer: Viewer, input: z.infer<typeof personalSchema>) {
+export async function updateOwnPersonal(viewer: Viewer, rawInput: z.infer<typeof personalSchema>) {
   const emp = viewer.employee;
   if (!emp) throw new AppError("Your account isn't linked to an employee record.");
+  const input = withoutBirthdayUnlessManager(viewer, rawInput);
   await db.update(employees).set(input).where(eq(employees.id, emp.id));
   await audit({ actorUserId: viewer.userId, action: "employee.self_update", entityType: "employee", entityId: emp.id, summary: "Updated their personal details", metadata: { fields: Object.keys(input) } });
   notifyAdmins("employee.personal_updated", {
@@ -451,10 +464,11 @@ export async function updateOwnPersonal(viewer: Viewer, input: z.infer<typeof pe
 }
 
 /** HR editing someone's personal details. */
-export async function updatePersonal(viewer: Viewer, employeeId: string, input: z.infer<typeof personalSchema>) {
-  if (viewer.employee?.id === employeeId) return updateOwnPersonal(viewer, input);
+export async function updatePersonal(viewer: Viewer, employeeId: string, rawInput: z.infer<typeof personalSchema>) {
+  if (viewer.employee?.id === employeeId) return updateOwnPersonal(viewer, rawInput);
   if (!can(viewer, "employees.manage") || !can(viewer, "employees.view_personal")) throw new ForbiddenError();
   await assertCanManageEmployee(viewer, employeeId);
+  const input = withoutBirthdayUnlessManager(viewer, rawInput);
   await db.update(employees).set(input).where(eq(employees.id, employeeId));
   await audit({ actorUserId: viewer.userId, action: "employee.personal_update", entityType: "employee", entityId: employeeId, summary: "Updated personal details", metadata: { fields: Object.keys(input) } });
   const target = await db.query.employees.findFirst({ where: eq(employees.id, employeeId), columns: { userId: true } });

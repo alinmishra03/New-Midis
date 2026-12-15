@@ -25,6 +25,7 @@ import {
   humanize,
 } from "@/components/crm/ui";
 import { can, requireViewer } from "@/crm/auth/dal";
+import { canManageBirthdays } from "@/crm/auth/feature-roles";
 import { formatDate, formatDateShort, formatMinutes, formatTime } from "@/crm/lib/time";
 import { getCompany } from "@/crm/services/company";
 import { getEmployeeProfile } from "@/crm/services/employees";
@@ -190,7 +191,7 @@ export default async function EmployeeProfilePage({ params, searchParams }: Page
           <CardHeader title="Personal details" description={access.isSelf ? "Only you and HR can see these." : "Visible to the employee and HR only."} />
           <CardBody>
             {access.isSelf || (access.manage && can(viewer, "employees.view_personal")) ? (
-              <PersonalForm employeeId={basic.id} values={{ ...personal, phone: basic.phone, skills: basic.skills, bio: basic.bio }} />
+              <PersonalForm employeeId={basic.id} canEditBirthday={canManageBirthdays(viewer)} values={{ ...personal, phone: basic.phone, skills: basic.skills, bio: basic.bio }} />
             ) : (
               <DescriptionList
                 items={[

@@ -12,6 +12,7 @@ import {
   uploadPhotoAction,
 } from "@/app/crm/(app)/employees/actions";
 import { ActionForm, FormActions, CheckboxField, CopyField, Dialog, SelectField, SubmitButton, TextAreaField, TextField, inputClass } from "./forms";
+import { formatDate } from "@/crm/lib/time";
 import { buttonClass, Notice } from "./ui";
 
 type Opt = { value: string; label: string };
@@ -143,8 +144,12 @@ export type PersonalValues = {
   bio?: string | null;
 };
 
-/** Personal details: editable by the employee themselves, or HR. */
-export function PersonalForm({ employeeId, values }: { employeeId: string; values: PersonalValues }) {
+/**
+ * Personal details: editable by the employee themselves, or HR. The date of
+ * birth is editable only for HR and Super Admins (canEditBirthday); for anyone
+ * else it is shown read-only and the server ignores it (services/employees.ts).
+ */
+export function PersonalForm({ employeeId, values, canEditBirthday = false }: { employeeId: string; values: PersonalValues; canEditBirthday?: boolean }) {
   const v = (x: string | null | undefined) => x ?? "";
   return (
     <ActionForm action={updatePersonalAction} className="@container space-y-6">
@@ -154,7 +159,15 @@ export function PersonalForm({ employeeId, values }: { employeeId: string; value
         <TextField label="Personal email" name="personalEmail" type="email" defaultValue={v(values.personalEmail)} />
       </Section>
       <Section title="Personal">
-        <TextField label="Date of birth" name="dateOfBirth" type="date" defaultValue={v(values.dateOfBirth)} hint="Colleagues see only the day and month, on the birthdays list." />
+        {canEditBirthday ? (
+          <TextField label="Date of birth" name="dateOfBirth" type="date" defaultValue={v(values.dateOfBirth)} hint="Colleagues see only the day and month, on the birthdays list." />
+        ) : (
+          <div className="min-w-0">
+            <p className="mb-1.5 block text-ui font-medium text-c-fg">Date of birth</p>
+            <p className="tabular flex h-9 items-center rounded-lg border border-c-border bg-c-surface-2 px-3 text-sm text-c-muted">{values.dateOfBirth ? formatDate(values.dateOfBirth) : "Not set"}</p>
+            <p className="mt-1.5 text-xs text-c-subtle">Managed by HR. Ask HR to add or correct it.</p>
+          </div>
+        )}
         <TextField label="Gender" name="gender" defaultValue={v(values.gender)} />
         <TextField label="Marital status" name="maritalStatus" defaultValue={v(values.maritalStatus)} />
       </Section>

@@ -1927,6 +1927,35 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   to { opacity: 1; }
 }
 
+/* Birthday greeting (BirthdayPopup.tsx): one short confetti burst and a gentle
+   lift of the cake icon, both played once. Transform/opacity only, ~26 small
+   pieces; nothing loops. Off for reduced motion. */
+.crm .c-confetti span {
+  position: absolute;
+  top: -12px;
+  width: 7px;
+  height: 11px;
+  opacity: 0;
+  animation: crm-confetti-fall 2.4s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+@keyframes crm-confetti-fall {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); }
+  10% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--drift, 0px), 360px, 0) rotate(var(--spin, 360deg)); }
+}
+.crm .c-birthday-icon {
+  animation: crm-birthday-pop 600ms var(--ease-out-expo) 120ms both;
+}
+@keyframes crm-birthday-pop {
+  from { opacity: 0; transform: scale(0.6) translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crm .c-confetti { display: none; }
+  .crm .c-birthday-icon { animation: none; }
+}
+
 /* Loading placeholders: a soft shimmer over the existing pulse colours. */
 .crm .c-skeleton {
   background: linear-gradient(90deg, var(--c-hover) 0%, var(--c-border) 50%, var(--c-hover) 100%);

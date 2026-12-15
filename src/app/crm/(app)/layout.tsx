@@ -1,10 +1,12 @@
 import { cookies } from "next/headers";
 import { after } from "next/server";
 import { AppShell } from "@/components/crm/AppShell";
+import { BirthdayPopup } from "@/components/crm/BirthdayPopup";
 import { DirectUploadProvider } from "@/components/crm/direct-upload";
 import { requireViewer } from "@/crm/auth/dal";
 import { blobEnabled } from "@/crm/lib/storage";
 import { visibleNav } from "@/crm/nav";
+import { getBirthdayGreeting } from "@/crm/services/birthdays";
 import { unreadCount } from "@/crm/services/notifications";
 import { runReminders } from "@/crm/services/reminders";
 
@@ -15,7 +17,15 @@ import { runReminders } from "@/crm/services/reminders";
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const viewer = await requireViewer();
-  const unread = await unreadCount(viewer.userId);
+  // The viewer's own birthday greeting, if today is their birthday and they haven't dismissed it.
+  // Never fails the page: on any error there is simply no greeting.
+  const [unread, birthday] = await Promise.all([
+    unreadCount(viewer.userId),
+    getBirthdayGreeting(viewer).catch((e) => {
+      console.error("[birthday popup]", e instanceof Error ? e.name : "error");
+      return null;
+    }),
+  ]);
   // Display preference only (desktop sidebar collapsed or not); has no effect on access.
   const sidebarCollapsed = (await cookies()).get("crm_sidebar")?.value === "collapsed";
   // Meeting / due-task / birthday reminders, generated after the response is sent.
@@ -26,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // 10 MB aren't cut off by the ~4.5 MB Vercel Function request-body limit.
     <DirectUploadProvider enabled={blobEnabled()} userId={viewer.userId}>
       <AppShell
-        nav={visibleNav(viewer.permissions)}
+        nav={visibleNav(viewer.permissions, viewer.role.key)}
         unread={unread}
         sidebarCollapsed={sidebarCollapsed}
         user={{
@@ -39,6 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         {children}
       </AppShell>
+      <BirthdayPopup greeting={birthday} userId={viewer.userId} />
     </DirectUploadProvider>
   );
 }
