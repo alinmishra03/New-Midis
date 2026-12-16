@@ -122,8 +122,7 @@ export default async function DashboardPage() {
       {/* ------------------------------------------------ my day (everyone) */}
       {personal && checkIn && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {/* Warm-lit glass (presentation only): the day's key card stands out without breaking the light theme. */}
-          <Card className="c-glass-accent">
+          <Card>
             <CardHeader title="Today's attendance" action={<ViewAll href="/crm/attendance">History</ViewAll>} />
             <CardBody>
               {today?.exempt ? (
@@ -413,7 +412,7 @@ async function CompanySection({ admin }: { admin: boolean }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Total employees" value={stats.total} icon={<Users />} href="/crm/employees" />
         <StatCard label="Active employees" value={stats.active} icon={<UserCheck />} tone="success" href="/crm/employees?status=active" />
-        <StatCard label="Checked in today" value={`${stats.checkedIn}/${expected}`} icon={<Clock />} tone="info" href="/crm/attendance?tab=team" highlight />
+        <StatCard label="Checked in today" value={`${stats.checkedIn}/${expected}`} icon={<Clock />} tone="info" href="/crm/attendance?tab=team" />
         <StatCard label="Late arrivals" value={stats.lateToday} icon={<TriangleAlert />} tone="warning" href="/crm/attendance?tab=team" />
         <StatCard label="On leave today" value={stats.onLeaveToday} hint={stats.wfhToday ? `${stats.wfhToday} working from home` : undefined} icon={<CalendarOff />} tone="accent" href="/crm/leave?tab=calendar" />
         <StatCard label="New joiners" value={stats.newJoiners} hint="Last 30 days" icon={<UserPlus />} href="/crm/employees?sort=joined" />
@@ -538,7 +537,7 @@ async function TeamSection() {
     <DashboardSection id="team-h" title="My team" description="Availability, approvals and progress for the people who report to you.">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Team members" value={team.roster.length} icon={<Users />} />
-        <StatCard label="Available today" value={`${inOffice + remote}`} hint={`${inOffice} in office · ${remote} remote`} icon={<UserCheck />} tone="success" highlight />
+        <StatCard label="Available today" value={`${inOffice + remote}`} hint={`${inOffice} in office · ${remote} remote`} icon={<UserCheck />} tone="success" />
         <StatCard label="On leave today" value={s.onLeaveToday} icon={<CalendarOff />} tone="accent" />
         <StatCard label="Pending approvals" value={team.approvals.leave.length + team.approvals.wfh.length + team.approvals.corrections} icon={<ListChecks />} tone="warning" />
       </div>
@@ -587,7 +586,7 @@ async function PayrollSection() {
     <DashboardSection id="payroll-h" title="Payroll" description="The latest payroll run.">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard label="Latest run" value={overview.payroll?.label ?? "None yet"} icon={<Wallet />} href="/crm/payroll" />
-        <StatCard label="Net pay" value={overview.payroll ? inr.format(overview.payroll.net) : "—"} hint={overview.payroll ? `${overview.payroll.employees} payslips` : undefined} highlight />
+        <StatCard label="Net pay" value={overview.payroll ? inr.format(overview.payroll.net) : "—"} hint={overview.payroll ? `${overview.payroll.employees} payslips` : undefined} />
         <StatCard label="Status" value={overview.payroll ? <StatusBadge status={overview.payroll.status} /> : "—"} />
       </div>
     </DashboardSection>

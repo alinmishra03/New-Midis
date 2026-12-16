@@ -61,7 +61,7 @@ const MINI_TONE: Record<string, string> = {
 /** A small count tile (value over label), with an optional colour cue that matches the status colours used elsewhere. */
 export function MiniStat({ label, value, tone }: { label: string; value: ReactNode; tone?: keyof typeof MINI_TONE }) {
   return (
-    <div className="rounded-xl border border-white/80 bg-c-surface-2 bg-[linear-gradient(180deg,rgb(255_255_255/0.7),rgb(255_255_255/0.25))] px-2 py-3 text-center shadow-[0_1px_0_rgb(255_255_255/0.9)_inset,0_4px_12px_-6px_rgb(30_25_15/0.12)] transition-[border-color,box-shadow] duration-200 hover:border-c-accent/25 crm-dark:border-c-border crm-dark:bg-none crm-dark:shadow-none">
+    <div className="rounded-xl border border-white/80 bg-c-surface-2 bg-[linear-gradient(180deg,rgb(255_255_255/0.7),rgb(255_255_255/0.25))] px-2 py-3 text-center shadow-[0_1px_0_rgb(255_255_255/0.9)_inset,0_4px_12px_-6px_rgb(30_25_15/0.12)] crm-dark:border-c-border crm-dark:bg-none crm-dark:shadow-none">
       <p className="tabular text-xl leading-tight font-semibold tracking-[-0.02em] text-c-fg">{value}</p>
       {/* Inline dot + balanced wrapping: a label that must wrap in a narrow tile ("Half days") breaks evenly and stays centred. */}
       <p className="mt-1 text-2xs leading-tight text-balance text-c-muted">
@@ -102,10 +102,7 @@ export function MonthSummary({ month }: { month: Personal["month"] }) {
 export function WelcomeCard({ date, greeting, subtitle, role, actions }: { date: string; greeting: ReactNode; subtitle?: ReactNode; role: string; actions?: { label: string; href: string; icon: ReactNode }[] }) {
   return (
     <Card className="relative overflow-hidden">
-      <div aria-hidden className="c-grad h-1 bg-c-accent shadow-[0_2px_10px_rgb(242_140_0/0.45)]" />
-      {/* A faint orange glow in the corner; decorative only. */}
-      <div aria-hidden className="pointer-events-none absolute -top-28 -right-20 size-96 rounded-full bg-[radial-gradient(circle,rgb(255_166_51/0.22),transparent_62%)]" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-32 left-1/3 size-80 rounded-full bg-[radial-gradient(circle,rgb(255_179_71/0.1),transparent_65%)]" />
+      <div aria-hidden className="c-grad h-1 bg-c-accent" />
       <div className="relative flex flex-col gap-5 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-ui text-c-muted">
@@ -412,7 +409,7 @@ export function ActionItems({ items }: { items: { key: string; label: string; co
       {open.map((i) => (
         <li key={i.key}>
           <Link href={i.href} className="flex items-center gap-3 px-5 py-3 text-sm transition-colors hover:bg-c-surface-2">
-            <span className="c-grad tabular flex h-6 min-w-6 items-center justify-center rounded-full bg-c-accent px-1.5 text-xs font-semibold c-on-grad shadow-[var(--c-glow)]">{i.count}</span>
+            <span className="c-grad tabular flex h-6 min-w-6 items-center justify-center rounded-full bg-c-accent px-1.5 text-xs font-semibold c-on-grad">{i.count}</span>
             <span className="flex-1">{i.label}</span>
             <ArrowRight className="size-4 text-c-subtle" />
           </Link>
@@ -429,7 +426,7 @@ export function QuickLinks({ links }: { links: { label: string; href: string; ic
         <Link
           key={l.href}
           href={l.href}
-          className="c-glass group flex items-center gap-3 rounded-xl border border-c-border bg-c-surface px-3 py-2.5 text-sm font-medium text-c-fg transition-[border-color,background-color,box-shadow] duration-150 hover:border-c-accent/40 hover:bg-c-accent-soft/40 hover:shadow-c"
+          className="c-glass group flex items-center gap-3 rounded-xl border border-c-border bg-c-surface px-3 py-2.5 text-sm font-medium text-c-fg"
         >
           <span className="c-grad-soft flex size-8 shrink-0 items-center justify-center rounded-full bg-c-accent-soft text-c-accent-text ring-1 ring-c-accent/15 ring-inset [&_svg]:size-4">{l.icon}</span>
           <span className="min-w-0 flex-1 leading-snug">{l.label}</span>

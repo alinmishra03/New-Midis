@@ -2092,7 +2092,6 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
    so light and dark themes each get their own treatment:
      .c-glass         content cards (frosted white, sheen, layered shadow)
      .c-glass-stat    statistic tiles (same glass, slightly brighter sheen)
-     .c-glass-accent  selected cards lit by warm orange light (not dark panels)
      .c-glass-nav     floating sidebar      .c-glass-bar     top navigation
      .c-glass-dialog  dialogs, menus, toasts
    The ambient background sits on a fixed layer behind the portal; cards blur
@@ -2118,35 +2117,24 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   --g-fill: rgb(255 255 255 / 0.62);
   --g-sheen:
     radial-gradient(120% 75% at 0% 0%, rgb(255 255 255 / 0.75) 0%, rgb(255 255 255 / 0) 55%),
-    radial-gradient(70% 55% at 100% 0%, rgb(255 179 71 / 0.09) 0%, rgb(255 179 71 / 0) 70%),
     linear-gradient(155deg, rgb(255 255 255 / 0.5) 0%, rgb(255 255 255 / 0.18) 60%, rgb(255 250 243 / 0.32) 100%);
   --g-edge: rgb(255 255 255 / 0.85);
   --g-ring: rgb(30 25 15 / 0.06);
+  /* At rest: neutral, no orange anywhere. */
   --g-shadow:
     0 0 0 1px var(--g-ring),
-    0 1px 2px rgb(30 25 15 / 0.04),
     0 8px 24px rgb(30 25 15 / 0.045),
     0 20px 50px rgb(30 25 15 / 0.055),
-    inset 0 1px 0 rgb(255 255 255 / 0.95),
-    inset 0 -1px 0 rgb(30 25 15 / 0.03);
+    inset 0 1px 0 rgb(255 255 255 / 0.95);
+  /* Hover only: orange edge, soft orange glow, warm top reflection, deeper shadow. */
+  --g-edge-hover: rgb(255 179 71 / 0.55);
   --g-shadow-hover:
-    0 0 0 1px rgb(242 140 0 / 0.16),
-    0 2px 4px rgb(30 25 15 / 0.05),
+    0 0 0 1px rgb(242 140 0 / 0.22),
     0 14px 32px rgb(30 25 15 / 0.07),
-    0 30px 64px rgb(30 25 15 / 0.08),
-    0 18px 40px -24px rgb(232 117 0 / 0.35),
-    inset 0 1px 0 rgb(255 255 255 / 0.98),
-    inset 0 -1px 0 rgb(30 25 15 / 0.03);
+    0 18px 46px -12px rgb(232 117 0 / 0.3),
+    inset 0 1px 0 rgb(255 230 200 / 0.95);
   --g-blur: blur(22px) saturate(1.55);
   --g-cover: rgb(255 255 255 / 0.84);
-  --g-accent-sheen:
-    radial-gradient(85% 75% at 100% 0%, rgb(255 166 51 / 0.3) 0%, rgb(255 166 51 / 0) 62%),
-    radial-gradient(65% 55% at 0% 100%, rgb(255 179 71 / 0.13) 0%, rgb(255 179 71 / 0) 70%),
-    radial-gradient(120% 75% at 0% 0%, rgb(255 255 255 / 0.8) 0%, rgb(255 255 255 / 0) 55%),
-    linear-gradient(155deg, rgb(255 255 255 / 0.55) 0%, rgb(255 248 238 / 0.3) 100%);
-  --g-accent-ring: rgb(242 140 0 / 0.2);
-  --g-accent-glow: 0 22px 48px -22px rgb(232 117 0 / 0.42);
-  --g-inset: rgb(255 255 255 / 0.55);
   --g-nav-fill: rgb(255 255 255 / 0.7);
   --g-bar-fill: rgb(244 241 236 / 0.55);
   --g-dialog-fill: rgb(255 255 255 / 0.9);
@@ -2163,20 +2151,14 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
 /* --- tokens: dark (separate treatment, never white glass) ---------------- */
 .crm[data-theme="dark"] {
   --g-fill: rgb(26 28 31 / 0.64);
-  --g-sheen:
-    radial-gradient(120% 75% at 0% 0%, rgb(255 255 255 / 0.06) 0%, rgb(255 255 255 / 0) 55%),
-    radial-gradient(70% 55% at 100% 0%, rgb(242 140 0 / 0.07) 0%, rgb(242 140 0 / 0) 70%);
+  --g-sheen: radial-gradient(120% 75% at 0% 0%, rgb(255 255 255 / 0.06) 0%, rgb(255 255 255 / 0) 55%);
   --g-edge: rgb(255 255 255 / 0.08);
   --g-ring: rgb(0 0 0 / 0.3);
   --g-shadow: 0 0 0 1px var(--g-ring), 0 12px 32px rgb(0 0 0 / 0.35), 0 24px 56px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.06);
-  --g-shadow-hover: 0 0 0 1px rgb(242 140 0 / 0.25), 0 16px 40px rgb(0 0 0 / 0.45), 0 30px 64px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  /* Hover only: a clearer orange glow than in light mode, so it reads on dark glass. */
+  --g-edge-hover: rgb(242 140 0 / 0.45);
+  --g-shadow-hover: 0 0 0 1px rgb(242 140 0 / 0.38), 0 16px 40px rgb(0 0 0 / 0.45), 0 18px 46px -10px rgb(242 140 0 / 0.38), inset 0 1px 0 rgb(255 190 120 / 0.16);
   --g-cover: rgb(26 28 31 / 0.92);
-  --g-accent-sheen:
-    radial-gradient(85% 75% at 100% 0%, rgb(242 140 0 / 0.22) 0%, rgb(242 140 0 / 0) 62%),
-    radial-gradient(120% 75% at 0% 0%, rgb(255 255 255 / 0.05) 0%, rgb(255 255 255 / 0) 55%);
-  --g-accent-ring: rgb(242 140 0 / 0.28);
-  --g-accent-glow: 0 22px 48px -22px rgb(242 140 0 / 0.35);
-  --g-inset: rgb(255 255 255 / 0.04);
   --g-nav-fill: rgb(22 24 27 / 0.72);
   --g-bar-fill: rgb(14 16 18 / 0.55);
   --g-dialog-fill: rgb(24 26 29 / 0.94);
@@ -2190,20 +2172,14 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
 @media (prefers-color-scheme: dark) {
   .crm[data-theme="system"] {
     --g-fill: rgb(26 28 31 / 0.64);
-    --g-sheen:
-      radial-gradient(120% 75% at 0% 0%, rgb(255 255 255 / 0.06) 0%, rgb(255 255 255 / 0) 55%),
-      radial-gradient(70% 55% at 100% 0%, rgb(242 140 0 / 0.07) 0%, rgb(242 140 0 / 0) 70%);
+    --g-sheen: radial-gradient(120% 75% at 0% 0%, rgb(255 255 255 / 0.06) 0%, rgb(255 255 255 / 0) 55%);
     --g-edge: rgb(255 255 255 / 0.08);
     --g-ring: rgb(0 0 0 / 0.3);
     --g-shadow: 0 0 0 1px var(--g-ring), 0 12px 32px rgb(0 0 0 / 0.35), 0 24px 56px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.06);
-    --g-shadow-hover: 0 0 0 1px rgb(242 140 0 / 0.25), 0 16px 40px rgb(0 0 0 / 0.45), 0 30px 64px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.08);
+    /* Hover only: a clearer orange glow than in light mode, so it reads on dark glass. */
+    --g-edge-hover: rgb(242 140 0 / 0.45);
+    --g-shadow-hover: 0 0 0 1px rgb(242 140 0 / 0.38), 0 16px 40px rgb(0 0 0 / 0.45), 0 18px 46px -10px rgb(242 140 0 / 0.38), inset 0 1px 0 rgb(255 190 120 / 0.16);
     --g-cover: rgb(26 28 31 / 0.92);
-    --g-accent-sheen:
-      radial-gradient(85% 75% at 100% 0%, rgb(242 140 0 / 0.22) 0%, rgb(242 140 0 / 0) 62%),
-      radial-gradient(120% 75% at 0% 0%, rgb(255 255 255 / 0.05) 0%, rgb(255 255 255 / 0) 55%);
-    --g-accent-ring: rgb(242 140 0 / 0.28);
-    --g-accent-glow: 0 22px 48px -22px rgb(242 140 0 / 0.35);
-    --g-inset: rgb(255 255 255 / 0.04);
     --g-nav-fill: rgb(22 24 27 / 0.72);
     --g-bar-fill: rgb(14 16 18 / 0.55);
     --g-dialog-fill: rgb(24 26 29 / 0.94);
@@ -2231,7 +2207,7 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
 }
 
 /* --- glass surfaces ---------------------------------------------------- */
-.crm :is(.c-glass, .c-glass-stat, .c-glass-accent) {
+.crm :is(.c-glass, .c-glass-stat) {
   --c-scroll-cover: var(--g-cover);
   background-color: var(--g-fill);
   background-image: var(--g-sheen);
@@ -2249,14 +2225,6 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
 @media (prefers-color-scheme: dark) {
   .crm[data-theme="system"] .c-glass-stat { background-image: var(--g-sheen); }
 }
-/* Warm-lit glass for the day's key card and key figures: same glass, orange light. */
-.crm .c-glass-accent {
-  --c-surface-2: var(--g-inset);
-  --c-divider: rgb(242 140 0 / 0.12);
-  background-image: var(--g-accent-sheen);
-  box-shadow: 0 0 0 1px var(--g-accent-ring), var(--g-shadow), var(--g-accent-glow);
-}
-.crm .c-glass-accent .c-btn-secondary { background-color: var(--g-inset); }
 
 .crm .c-glass-nav {
   background-color: var(--g-nav-fill);
@@ -2282,20 +2250,31 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   backdrop-filter: blur(28px) saturate(1.6);
 }
 
-/* Elevation on hover: cards rise ~2px, the shadow deepens and the edge warms.
-   Transform only, so nothing around them moves. */
-.crm :is(section.c-glass, section.c-glass-accent, a.c-glass, a.c-glass-stat, a.c-glass-accent, div.c-glass-stat) {
-  transition: transform 320ms var(--ease-out-expo), box-shadow 320ms var(--ease-out-expo), border-color 320ms;
+/* --- hover-only lighting --------------------------------------------------
+   Every card is neutral at rest. Interactive cards (any card that is itself a
+   link, and content cards holding links or buttons; data tables and
+   data-entry forms stay still) light up only on hover: ~3px lift, orange-tinted edge, soft orange
+   glow, deeper shadow. Transform and shadow only, so nothing around them moves.
+   Keyboard focus gets the same light (no lift); touch screens get no hover. */
+.crm :is(a.c-glass, a.c-glass-stat, section.c-glass:has(a[href], button):not(:has(table, input:not([type=hidden]), select, textarea))) {
+  transition: transform 300ms var(--ease-out-expo), box-shadow 300ms var(--ease-out-expo), border-color 300ms var(--ease-out-expo);
 }
-@media (hover: hover) {
-  .crm :is(section.c-glass, a.c-glass, a.c-glass-stat, div.c-glass-stat):hover {
-    transform: translate3d(0, -2px, 0);
+@media (hover: hover) and (pointer: fine) {
+  .crm :is(a.c-glass, a.c-glass-stat, section.c-glass:has(a[href], button):not(:has(table, input:not([type=hidden]), select, textarea))):hover {
+    transform: translate3d(0, -3px, 0);
+    border-color: var(--g-edge-hover);
     box-shadow: var(--g-shadow-hover);
   }
-  .crm :is(section.c-glass-accent, a.c-glass-accent):hover {
-    transform: translate3d(0, -2px, 0);
-    box-shadow: 0 0 0 1px rgb(242 140 0 / 0.3), var(--g-shadow-hover), var(--g-accent-glow);
-  }
+}
+.crm :is(a.c-glass, a.c-glass-stat):focus-visible {
+  outline: 2px solid rgb(242 140 0 / 0.6);
+  outline-offset: 2px;
+  border-color: var(--g-edge-hover);
+  box-shadow: var(--g-shadow-hover);
+}
+.crm section.c-glass:has(:focus-visible):not(:has(table, input:not([type=hidden]), select, textarea)) {
+  border-color: var(--g-edge-hover);
+  box-shadow: var(--g-shadow-hover);
 }
 
 /* --- orange gradient, AA-safe ------------------------------------------------
@@ -2338,17 +2317,14 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   box-shadow: inset 0 0 0 1px rgb(242 140 0 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.6), 0 8px 18px -10px rgb(232 117 0 / 0.5);
 }
 
-/* Icon chips on glass: a soft orange halo around the important ones. */
-.crm .c-icon-glow { box-shadow: 0 0 0 4px rgb(242 140 0 / 0.1), 0 6px 14px -4px rgb(232 117 0 / 0.55); }
-
 /* --- fallbacks, phones, reduced motion --------------------------------------- */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .crm :is(.c-glass, .c-glass-stat, .c-glass-accent, .c-glass-nav, .c-glass-dialog) { background-color: var(--c-surface); }
+  .crm :is(.c-glass, .c-glass-stat, .c-glass-nav, .c-glass-dialog) { background-color: var(--c-surface); }
   .crm .c-glass-bar { background-color: var(--c-bg); }
 }
 @media (max-width: 639px) {
   /* Phones: frosted look from the sheen and a more opaque fill, without per-card blur. */
-  .crm :is(.c-glass, .c-glass-stat, .c-glass-accent) {
+  .crm :is(.c-glass, .c-glass-stat) {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background-color: color-mix(in srgb, var(--g-fill) 55%, var(--c-surface));
@@ -2356,6 +2332,7 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   .crm .c-glass-bar { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .crm :is(section.c-glass, section.c-glass-accent, a.c-glass, a.c-glass-stat, a.c-glass-accent, div.c-glass-stat):hover { transform: none; }
+  .crm :is(a.c-glass, a.c-glass-stat, section.c-glass):hover { transform: none; }
+  .crm :is(a.c-glass, a.c-glass-stat, section.c-glass) { transition: box-shadow 300ms, border-color 300ms; }
   .crm .c-btn-primary { transition: none; }
 }

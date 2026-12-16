@@ -278,7 +278,6 @@ export function StatCard({
   icon,
   href,
   tone = "neutral",
-  highlight = false,
 }: {
   label: string;
   value: ReactNode;
@@ -286,29 +285,24 @@ export function StatCard({
   icon?: ReactNode;
   href?: string;
   tone?: Tone;
-  /** Presentation only: lights the card with warm orange glass and a gradient icon, for a key figure. */
-  highlight?: boolean;
 }) {
   const inner = (
     <>
       {/* Room for a two-line label, so values in a row of cards line up when one label wraps. */}
       <div className="flex min-h-10 items-start justify-between gap-3">
         <p className="min-w-0 text-ui font-medium text-c-muted">{label}</p>
-        {icon &&
-          (highlight ? (
-            <span className="c-grad c-icon-glow c-on-grad flex size-9 shrink-0 items-center justify-center rounded-full [&_svg]:size-4">{icon}</span>
-          ) : (
-            <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_4px_10px_-4px_rgb(30_25_15/0.18)] ring-1 ring-current/15 ring-inset [&_svg]:size-4", toneClass[tone])}>{icon}</span>
-          ))}
+        {icon && (
+          <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_4px_10px_-4px_rgb(30_25_15/0.18)] ring-1 ring-current/15 ring-inset [&_svg]:size-4", toneClass[tone])}>{icon}</span>
+        )}
       </div>
       <p className="tabular mt-3 text-[1.875rem] leading-none font-bold tracking-[-0.04em] text-c-fg">{value}</p>
       {hint && <p className="mt-2 text-xs text-c-subtle">{hint}</p>}
     </>
   );
   // p-4 at every width: the company overview fits six of these in a row, about 150px each.
-  const cls = cn("block rounded-xl border border-c-border bg-c-surface p-4 shadow-c", highlight ? "c-glass-accent" : "c-glass-stat");
+  const cls = "c-glass-stat block rounded-xl border border-c-border bg-c-surface p-4 shadow-c";
   return href ? (
-    // Hover lift and shadow come from the glass styles in globals.css.
+    // Hover lighting (lift, orange edge and glow) comes from the glass styles in globals.css.
     <Link href={href} className={cls}>
       {inner}
     </Link>
