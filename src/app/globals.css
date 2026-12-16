@@ -1663,20 +1663,23 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
                dividers inside a card
    ========================================================================== */
 .crm {
-  --c-bg: #f5f5f3;
+  /* MIDIS premium palette: warm white and light-grey surfaces, charcoal ink, and the
+     signature orange used as a gradient accent. Secondary text is a touch darker than
+     the brand #777777 (4.48:1 on white) so it clears WCAG AA (4.5:1). */
+  --c-bg: #f3f3f1;
   --c-surface: #ffffff;
-  --c-surface-2: #fafaf8;
-  --c-hover: #f2f2ef;
-  --c-border: #e6e5e1;
-  --c-border-strong: #d3d2cd;
-  --c-fg: #17191c;
-  --c-muted: #5c5f64;
-  --c-subtle: #6b6e73;
-  --c-accent: #ef8716;
-  --c-accent-hover: #e07a0c;
-  --c-on-accent: #17191c;
-  --c-accent-text: #aa5a0a;
-  --c-accent-soft: #fdf1e4;
+  --c-surface-2: #f7f7f5;
+  --c-hover: #f1f1ee;
+  --c-border: #e6e6e3;
+  --c-border-strong: #d5d5d1;
+  --c-fg: #171717;
+  --c-muted: #666666;
+  --c-subtle: #737373;
+  --c-accent: #f28c00;
+  --c-accent-hover: #e87500;
+  --c-on-accent: #ffffff;
+  --c-accent-text: #a95600;
+  --c-accent-soft: #fff3e3;
   --c-success: #23714f;
   --c-success-soft: #e6f3ec;
   --c-danger: #b9343f;
@@ -1685,19 +1688,17 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   --c-warning-soft: #fcf1df;
   --c-info: #2a5bb8;
   --c-info-soft: #e8eefb;
-  --c-shadow: 0 1px 2px rgb(23 25 28 / 0.04), 0 1px 1px rgb(23 25 28 / 0.03);
-  --c-shadow-lg: 0 12px 32px -12px rgb(23 25 28 / 0.18), 0 2px 6px rgb(23 25 28 / 0.06);
-  /* Stage A refinement: a quieter line for dividers inside a card, a middle
-     elevation for menus and lifted cards, and avatar tints that follow the theme. */
-  --c-divider: #efeeea;
-  --c-shadow-md: 0 6px 16px -6px rgb(23 25 28 / 0.12), 0 1px 3px rgb(23 25 28 / 0.05);
-  --c-edge-shade: rgb(23 25 28 / 0.1);
-  --c-av-1: #fdf1e4; --c-av-1-ink: #aa5a0a;
+  --c-shadow: 0 1px 2px rgb(21 21 21 / 0.04), 0 1px 1px rgb(21 21 21 / 0.02);
+  --c-shadow-lg: 0 24px 48px -16px rgb(21 21 21 / 0.22), 0 4px 10px rgb(21 21 21 / 0.06);
+  --c-divider: #efefec;
+  --c-shadow-md: 0 12px 28px -12px rgb(21 21 21 / 0.16), 0 2px 6px rgb(21 21 21 / 0.05);
+  --c-edge-shade: rgb(21 21 21 / 0.1);
+  --c-av-1: #fff3e3; --c-av-1-ink: #a95600;
   --c-av-2: #e6f3ec; --c-av-2-ink: #23714f;
   --c-av-3: #e8eefb; --c-av-3-ink: #2a5bb8;
   --c-av-4: #f3e8fb; --c-av-4-ink: #7a3fb0;
   --c-av-5: #fbe9eb; --c-av-5-ink: #b9343f;
-  --c-av-6: #eef0f2; --c-av-6-ink: #4a4f57;
+  --c-av-6: #eeeeec; --c-av-6-ink: #444444;
   color-scheme: light;
 }
 
@@ -1711,11 +1712,11 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   --c-fg: #eceded;
   --c-muted: #a4a7ac;
   --c-subtle: #8a8e94;
-  --c-accent: #ef8716;
-  --c-accent-hover: #f39a37;
-  --c-on-accent: #17191c;
+  --c-accent: #f28c00;
+  --c-accent-hover: #ffa02e;
+  --c-on-accent: #ffffff;
   --c-accent-text: #f4a24c;
-  --c-accent-soft: rgb(239 135 22 / 0.14);
+  --c-accent-soft: rgb(242 140 0 / 0.14);
   --c-success: #5cc597;
   --c-success-soft: rgb(92 197 151 / 0.13);
   --c-danger: #f17a86;
@@ -1729,7 +1730,7 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   --c-divider: #222529;
   --c-shadow-md: 0 8px 20px -8px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.3);
   --c-edge-shade: rgb(0 0 0 / 0.55);
-  --c-av-1: rgb(239 135 22 / 0.16); --c-av-1-ink: #f4a24c;
+  --c-av-1: rgb(242 140 0 / 0.16); --c-av-1-ink: #f4a24c;
   --c-av-2: rgb(92 197 151 / 0.15); --c-av-2-ink: #5cc597;
   --c-av-3: rgb(134 174 247 / 0.15); --c-av-3-ink: #86aef7;
   --c-av-4: rgb(190 140 240 / 0.15); --c-av-4-ink: #c9a2f2;
@@ -1749,11 +1750,11 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
     --c-fg: #eceded;
     --c-muted: #a4a7ac;
     --c-subtle: #8a8e94;
-    --c-accent: #ef8716;
-    --c-accent-hover: #f39a37;
-    --c-on-accent: #17191c;
+    --c-accent: #f28c00;
+    --c-accent-hover: #ffa02e;
+    --c-on-accent: #ffffff;
     --c-accent-text: #f4a24c;
-    --c-accent-soft: rgb(239 135 22 / 0.14);
+    --c-accent-soft: rgb(242 140 0 / 0.14);
     --c-success: #5cc597;
     --c-success-soft: rgb(92 197 151 / 0.13);
     --c-danger: #f17a86;
@@ -1767,7 +1768,7 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
     --c-divider: #222529;
     --c-shadow-md: 0 8px 20px -8px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.3);
     --c-edge-shade: rgb(0 0 0 / 0.55);
-    --c-av-1: rgb(239 135 22 / 0.16); --c-av-1-ink: #f4a24c;
+    --c-av-1: rgb(242 140 0 / 0.16); --c-av-1-ink: #f4a24c;
     --c-av-2: rgb(92 197 151 / 0.15); --c-av-2-ink: #5cc597;
     --c-av-3: rgb(134 174 247 / 0.15); --c-av-3-ink: #86aef7;
     --c-av-4: rgb(190 140 240 / 0.15); --c-av-4-ink: #c9a2f2;
@@ -1989,7 +1990,7 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   --viz-2: #eb6834;
   --viz-3: #1baf7a;
   --viz-4: #eda100;
-  --viz-single: #ef8716;
+  --viz-single: #f28c00;
   --viz-grid: #ecebe7;
 }
 .crm[data-theme="dark"] {
@@ -2007,4 +2008,111 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
     --viz-4: #c98500;
     --viz-grid: #26292d;
   }
+}
+
+/* ==========================================================================
+   PORTAL DESIGN SYSTEM: premium surfaces + MIDIS orange gradient
+   --------------------------------------------------------------------------
+   Visual only. Rounder corners come from the portal's own radius scale (so
+   every existing `rounded-*` class follows), the brand gradient is one token,
+   and `.c-panel-dark` re-points the colour tokens at a charcoal palette so any
+   existing component placed inside it renders on charcoal unchanged.
+   ========================================================================== */
+.crm {
+  /* Radius scale used by every portal component: cards 20px, controls 12px, chips 8px. */
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
+
+  --c-ink: #151515;
+  --c-ink-2: #242424;
+  --c-grad: linear-gradient(135deg, #ffb347 0%, #f28c00 50%, #e87500 100%);
+  --c-grad-hover: linear-gradient(135deg, #ffa733 0%, #ec8200 50%, #de6c00 100%);
+  --c-grad-soft: linear-gradient(135deg, rgb(255 179 71 / 0.16) 0%, rgb(242 140 0 / 0.1) 60%, rgb(232 117 0 / 0.06) 100%);
+  --c-glow: 0 8px 20px -8px rgb(242 140 0 / 0.55);
+}
+
+@theme inline {
+  --color-c-ink: var(--c-ink);
+  --color-c-ink-2: var(--c-ink-2);
+}
+
+/* Brand gradient fills. */
+.crm .c-grad { background-image: var(--c-grad); }
+.crm .c-grad-soft { background-image: var(--c-grad-soft); }
+
+/* Primary buttons: the orange gradient with white text and a soft orange glow on hover. */
+.crm .c-btn-primary {
+  background-image: var(--c-grad);
+  color: #fff;
+  text-shadow: 0 1px 1px rgb(120 50 0 / 0.25);
+  box-shadow: 0 1px 2px rgb(21 21 21 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.22);
+}
+.crm .c-btn-primary:hover {
+  background-image: var(--c-grad-hover);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), var(--c-glow);
+}
+
+/* Active sidebar item: a soft orange wash with a gradient bar at its edge. */
+.crm .c-nav-active {
+  background-image: var(--c-grad-soft);
+  box-shadow: inset 0 0 0 1px rgb(242 140 0 / 0.16);
+}
+
+/* Charcoal panel. Components inside keep working: only the tokens change. */
+.crm .c-panel-dark {
+  --c-surface: #151515;
+  --c-surface-2: #1e1e1e;
+  --c-hover: #262626;
+  --c-border: #2c2c2c;
+  --c-border-strong: #3a3a3a;
+  --c-divider: #242424;
+  --c-fg: #f5f5f4;
+  --c-muted: #b4b4b0;
+  --c-subtle: #9a9a96;
+  --c-accent-text: #ffb347;
+  --c-accent-soft: rgb(242 140 0 / 0.16);
+  --c-success: #5cc597;
+  --c-success-soft: rgb(92 197 151 / 0.14);
+  --c-danger: #f17a86;
+  --c-danger-soft: rgb(241 122 134 / 0.14);
+  --c-warning: #f0b45a;
+  --c-warning-soft: rgb(240 180 90 / 0.14);
+  --c-info: #86aef7;
+  --c-info-soft: rgb(134 174 247 / 0.14);
+  --c-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --c-edge-shade: rgb(0 0 0 / 0.5);
+  background-color: var(--c-surface);
+  background-image:
+    radial-gradient(120% 90% at 100% 0%, rgb(242 140 0 / 0.16) 0%, transparent 55%),
+    linear-gradient(160deg, #1c1c1c 0%, #151515 60%);
+  color: var(--c-fg);
+  border-color: #242424;
+  color-scheme: dark;
+}
+
+/* Progress fills in the brand gradient (ProgressBar tone="accent"). */
+.crm .c-bar-accent { background-image: var(--c-grad); }
+
+/* Header icon buttons and search: round, airy, as in the reference design. */
+.crm .c-icon-btn {
+  border: 1px solid var(--c-border);
+  background-color: var(--c-surface);
+}
+.crm .c-icon-btn:hover { border-color: var(--c-border-strong); }
+
+@media (prefers-reduced-motion: reduce) {
+  .crm .c-btn-primary { transition: none; }
+}
+
+/* Full-bleed content inside a card (filter bars, scrolling tables, footers) follows the
+   card's rounded corners, so a tinted row or the table's scroll cover never squares them off. */
+.crm section.rounded-xl > :first-child {
+  border-top-left-radius: calc(var(--radius-xl) - 1px);
+  border-top-right-radius: calc(var(--radius-xl) - 1px);
+}
+.crm section.rounded-xl > :last-child {
+  border-bottom-left-radius: calc(var(--radius-xl) - 1px);
+  border-bottom-right-radius: calc(var(--radius-xl) - 1px);
 }

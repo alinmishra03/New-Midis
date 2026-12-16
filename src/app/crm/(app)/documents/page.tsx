@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, FileText, Filter, Trash2, Wallet } from "lucide-react";
 import { UploadDocumentDialog } from "@/components/crm/document-forms";
-import { ConfirmAction, inputClass, SearchInput } from "@/components/crm/forms";
+import { ConfirmAction, SearchInput } from "@/components/crm/forms";
+// From ui.tsx, not forms.tsx: forms.tsx is a client module, so a server page importing a value from it gets a stub, not the class string.
+import { inputClass } from "@/components/crm/ui";
 import { Badge, Card, EmptyState, FilterBar, PageHeader, Table, TBody, THead, Tabs, buttonClass, humanize } from "@/components/crm/ui";
 import { can, requireViewer } from "@/crm/auth/dal";
 import { uuidOrUndefined } from "@/crm/lib/params";

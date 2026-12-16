@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { ChartColumn, Download, FileText, Filter } from "lucide-react";
 import { BarList } from "@/components/crm/charts";
-import { inputClass } from "@/components/crm/forms";
+// From ui.tsx, not forms.tsx: forms.tsx is a client module, so a server page importing a value from it gets a stub, not the class string.
+import { inputClass } from "@/components/crm/ui";
 import { Card, CardBody, CardHeader, EmptyState, FilterBar, PageHeader, StatCard, Table, TBody, THead, buttonClass, withParams } from "@/components/crm/ui";
 import { can, requirePermission } from "@/crm/auth/dal";
 import { isoDateOr, uuidOrUndefined } from "@/crm/lib/params";

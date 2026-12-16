@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { CalendarDays, CalendarOff, Check, ChevronLeft, ChevronRight, CircleCheck, CircleDashed, Clock, Download, House, Timer, UserCheck, Users, X } from "lucide-react";
 import { CorrectionDialog, HrEditDialog } from "@/components/crm/attendance-forms";
-import { ConfirmAction, inputClass } from "@/components/crm/forms";
+import { ConfirmAction } from "@/components/crm/forms";
+// From ui.tsx, not forms.tsx: forms.tsx is a client module, so a server page importing a value from it gets a stub, not the class string.
+import { inputClass } from "@/components/crm/ui";
 import { AutoCheckoutBadge, Badge, ButtonLink, Card, CardBody, CardHeader, EmptyState, PageHeader, PersonCell, StatCard, StatusBadge, Table, TBody, THead, Tabs, buttonClass } from "@/components/crm/ui";
 import { can, requireViewer, scopeFor } from "@/crm/auth/dal";
 import { isIsoDate, yearMonthOr } from "@/crm/lib/params";

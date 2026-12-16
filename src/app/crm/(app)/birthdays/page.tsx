@@ -2,7 +2,9 @@ import { ArrowDownUp, Cake, Filter } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BirthdayDialog } from "@/components/crm/birthday-forms";
-import { inputClass, SearchInput } from "@/components/crm/forms";
+import { SearchInput } from "@/components/crm/forms";
+// From ui.tsx, not forms.tsx: forms.tsx is a client module, so a server page importing a value from it gets a stub, not the class string.
+import { inputClass } from "@/components/crm/ui";
 import { Badge, ButtonLink, Card, EmptyState, FilterBar, PageHeader, PersonCell, ResultCount, Table, Tabs, TBody, THead, buttonClass, withParams } from "@/components/crm/ui";
 import { requireViewer } from "@/crm/auth/dal";
 import { canManageBirthdays } from "@/crm/auth/feature-roles";

@@ -75,35 +75,35 @@ export function CheckInCard({ state }: { state: CheckInState }) {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-ui text-c-muted">Worked today</p>
-          <p className="tabular mt-0.5 text-3xl font-semibold tracking-tight">{fmt(live)}</p>
+          <p className="text-ui font-medium text-c-muted">Worked today</p>
+          <p className="tabular mt-1 text-[2.5rem] leading-none font-semibold tracking-[-0.035em]">{fmt(live)}</p>
         </div>
         <Badge tone={status.tone} dot>
           {status.label}
         </Badge>
       </div>
 
-      <dl className="mt-4 grid grid-cols-3 gap-3 rounded-lg bg-c-surface-2 p-3 text-ui">
+      <dl className="mt-5 grid grid-cols-3 divide-x divide-c-divider rounded-xl border border-c-border bg-c-surface-2 py-3 text-ui [&>div]:px-3.5">
         <div>
-          <dt className="text-c-subtle">Check-in</dt>
-          <dd className="tabular font-medium">{state.checkInAt ? time(state.checkInAt, state.timezone) : "—"}</dd>
+          <dt className="text-xs text-c-subtle">Check-in</dt>
+          <dd className="tabular mt-0.5 font-semibold">{state.checkInAt ? time(state.checkInAt, state.timezone) : "—"}</dd>
         </div>
         <div>
-          <dt className="text-c-subtle">Check-out</dt>
-          <dd className="tabular font-medium">
+          <dt className="text-xs text-c-subtle">Check-out</dt>
+          <dd className="tabular mt-0.5 font-semibold">
             {state.checkOutAt ? time(state.checkOutAt, state.timezone) : "—"}
             {state.checkOutAuto && <span className="ml-1 text-xs font-normal text-c-subtle">(auto)</span>}
           </dd>
         </div>
         <div>
-          <dt className="text-c-subtle">Breaks</dt>
-          <dd className="tabular font-medium">{fmt(state.closedBreakMinutes + (state.openBreakStartedAt ? (now - new Date(state.openBreakStartedAt).getTime()) / 60000 : 0))}</dd>
+          <dt className="text-xs text-c-subtle">Breaks</dt>
+          <dd className="tabular mt-0.5 font-semibold">{fmt(state.closedBreakMinutes + (state.openBreakStartedAt ? (now - new Date(state.openBreakStartedAt).getTime()) / 60000 : 0))}</dd>
         </div>
       </dl>
 
       {state.lateMinutes > 0 && <p className="mt-2 text-xs text-c-warning">Checked in {state.lateMinutes} minutes after the {state.scheduleStart} start.</p>}
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2">
         {!state.checkInAt && state.onLeave !== "full" && (
           <>
             <ActionForm action={checkInAction}>

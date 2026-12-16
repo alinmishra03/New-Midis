@@ -122,7 +122,8 @@ export default async function DashboardPage() {
       {/* ------------------------------------------------ my day (everyone) */}
       {personal && checkIn && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <Card>
+          {/* Charcoal panel (presentation only): the day's key card stands out, as in the reference design. */}
+          <Card className="c-panel-dark">
             <CardHeader title="Today's attendance" action={<ViewAll href="/crm/attendance">History</ViewAll>} />
             <CardBody>
               {today?.exempt ? (
@@ -412,7 +413,7 @@ async function CompanySection({ admin }: { admin: boolean }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Total employees" value={stats.total} icon={<Users />} href="/crm/employees" />
         <StatCard label="Active employees" value={stats.active} icon={<UserCheck />} tone="success" href="/crm/employees?status=active" />
-        <StatCard label="Checked in today" value={`${stats.checkedIn}/${expected}`} icon={<Clock />} tone="info" href="/crm/attendance?tab=team" />
+        <StatCard label="Checked in today" value={`${stats.checkedIn}/${expected}`} icon={<Clock />} tone="info" href="/crm/attendance?tab=team" highlight />
         <StatCard label="Late arrivals" value={stats.lateToday} icon={<TriangleAlert />} tone="warning" href="/crm/attendance?tab=team" />
         <StatCard label="On leave today" value={stats.onLeaveToday} hint={stats.wfhToday ? `${stats.wfhToday} working from home` : undefined} icon={<CalendarOff />} tone="accent" href="/crm/leave?tab=calendar" />
         <StatCard label="New joiners" value={stats.newJoiners} hint="Last 30 days" icon={<UserPlus />} href="/crm/employees?sort=joined" />
