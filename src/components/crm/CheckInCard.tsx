@@ -83,7 +83,7 @@ export function CheckInCard({ state }: { state: CheckInState }) {
         </Badge>
       </div>
 
-      <dl className="mt-5 grid grid-cols-3 divide-x divide-c-divider rounded-xl border border-c-border bg-c-surface-2 py-3 text-ui [&>div]:px-3.5">
+      <dl className="mt-5 grid grid-cols-3 divide-x divide-c-divider rounded-xl border border-white/80 bg-c-surface-2 py-3 text-ui shadow-[inset_0_1px_0_rgb(255_255_255/0.8)] crm-dark:border-c-border crm-dark:shadow-none [&>div]:px-3.5">
         <div>
           <dt className="text-xs text-c-subtle">Check-in</dt>
           <dd className="tabular mt-0.5 font-semibold">{state.checkInAt ? time(state.checkInAt, state.timezone) : "—"}</dd>

@@ -286,7 +286,7 @@ export function StatCard({
   icon?: ReactNode;
   href?: string;
   tone?: Tone;
-  /** Presentation only: shows the card as a charcoal panel with the orange gradient, for a key figure. */
+  /** Presentation only: lights the card with warm orange glass and a gradient icon, for a key figure. */
   highlight?: boolean;
 }) {
   const inner = (
@@ -296,19 +296,20 @@ export function StatCard({
         <p className="min-w-0 text-ui font-medium text-c-muted">{label}</p>
         {icon &&
           (highlight ? (
-            <span className="c-grad flex size-8 shrink-0 items-center justify-center rounded-full c-on-grad shadow-[var(--c-glow)] [&_svg]:size-4">{icon}</span>
+            <span className="c-grad c-icon-glow c-on-grad flex size-9 shrink-0 items-center justify-center rounded-full [&_svg]:size-4">{icon}</span>
           ) : (
-            <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full ring-1 ring-current/10 ring-inset [&_svg]:size-4", toneClass[tone])}>{icon}</span>
+            <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_4px_10px_-4px_rgb(30_25_15/0.18)] ring-1 ring-current/15 ring-inset [&_svg]:size-4", toneClass[tone])}>{icon}</span>
           ))}
       </div>
-      <p className="tabular mt-3 text-[1.75rem] leading-none font-semibold tracking-[-0.03em] text-c-fg">{value}</p>
+      <p className="tabular mt-3 text-[1.875rem] leading-none font-bold tracking-[-0.04em] text-c-fg">{value}</p>
       {hint && <p className="mt-2 text-xs text-c-subtle">{hint}</p>}
     </>
   );
   // p-4 at every width: the company overview fits six of these in a row, about 150px each.
-  const cls = cn("c-glass-stat block rounded-xl border border-c-border bg-c-surface p-4 shadow-c", highlight && "c-panel-dark");
+  const cls = cn("block rounded-xl border border-c-border bg-c-surface p-4 shadow-c", highlight ? "c-glass-accent" : "c-glass-stat");
   return href ? (
-    <Link href={href} className={cn(cls, "transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-c-border-strong hover:shadow-c-md motion-reduce:hover:translate-y-0")}>
+    // Hover lift and shadow come from the glass styles in globals.css.
+    <Link href={href} className={cls}>
       {inner}
     </Link>
   ) : (

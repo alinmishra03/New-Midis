@@ -122,8 +122,8 @@ export default async function DashboardPage() {
       {/* ------------------------------------------------ my day (everyone) */}
       {personal && checkIn && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {/* Charcoal panel (presentation only): the day's key card stands out, as in the reference design. */}
-          <Card className="c-panel-dark">
+          {/* Warm-lit glass (presentation only): the day's key card stands out without breaking the light theme. */}
+          <Card className="c-glass-accent">
             <CardHeader title="Today's attendance" action={<ViewAll href="/crm/attendance">History</ViewAll>} />
             <CardBody>
               {today?.exempt ? (
