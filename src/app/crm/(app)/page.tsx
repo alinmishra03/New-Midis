@@ -252,7 +252,7 @@ function SectionLoading({ id, title, description, children }: { id: string; titl
 /** Same box as a StatCard: label row, value, and the hint line when the card always has one. */
 function StatSkeleton({ icon = true, hint = false }: { icon?: boolean; hint?: boolean }) {
   return (
-    <div className="rounded-xl border border-c-border bg-c-surface p-4 shadow-c">
+    <div className="c-glass-stat rounded-xl border border-c-border bg-c-surface p-4 shadow-c">
       <div className="flex min-h-10 items-start justify-between gap-3">
         <Skeleton className="h-3.5 w-20 max-w-full" />
         {icon && <Skeleton className="size-8 shrink-0 rounded-lg" />}
@@ -266,7 +266,7 @@ function StatSkeleton({ icon = true, hint = false }: { icon?: boolean; hint?: bo
 /** Same shell as a Card with a CardHeader. `className` carries the card's usual height and column span. */
 function CardSkeleton({ className = "", description = false, children }: { className?: string; description?: boolean; children?: ReactNode }) {
   return (
-    <div className={`flex flex-col overflow-hidden rounded-xl border border-c-border bg-c-surface shadow-c ${className}`}>
+    <div className={`c-glass flex flex-col overflow-hidden rounded-xl border border-c-border bg-c-surface shadow-c ${className}`}>
       <div className="flex min-h-14 flex-col justify-center gap-1.5 border-b border-c-divider px-5 py-3">
         <Skeleton className="h-4 w-32 max-w-full" />
         {description && <Skeleton className="h-3.5 w-44 max-w-full" />}

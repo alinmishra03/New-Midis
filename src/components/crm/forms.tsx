@@ -17,7 +17,7 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 import { directUploadInputs, prepareDirectUploads, useDirectUpload } from "./direct-upload";
-import { buttonClass, type ButtonSize, type ButtonVariant } from "./ui";
+import { buttonClass, inputClass, type ButtonSize, type ButtonVariant } from "./ui";
 
 /** Mirrors crm/lib/actions.ts ActionState (kept separate: that module is server-only). */
 export type ActionState = {
@@ -76,7 +76,7 @@ export function Toaster() {
         <div
           key={t.id}
           role={t.tone === "error" ? "alert" : "status"}
-          className="crm-enter pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-c-border bg-c-surface p-3 pr-2.5 text-sm text-c-fg shadow-c-lg"
+          className="c-glass-dialog crm-enter pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-c-border bg-c-surface p-3.5 pr-2.5 text-sm text-c-fg shadow-c-lg"
         >
           {t.tone === "error" ? (
             <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-c-danger-soft text-c-danger">
@@ -204,10 +204,8 @@ export function SubmitButton({
 
 /* =================================================================== fields */
 
-// `c-input` lets the theme give selects one consistent chevron (globals.css). The vertical padding makes a
-// single-line input exactly the height of a default button (2.25rem), so fields and buttons line up in a row.
-export const inputClass =
-  "c-input block w-full rounded-lg border border-c-border bg-c-surface px-3 py-[0.4375rem] text-sm text-c-fg shadow-c placeholder:text-c-subtle transition-[border-color,box-shadow,background-color] duration-150 hover:border-c-border-strong focus:border-c-accent focus:outline-none focus-visible:outline-none focus:ring-3 focus:ring-c-accent/20 disabled:cursor-not-allowed disabled:bg-c-surface-2 disabled:opacity-60 aria-invalid:border-c-danger aria-invalid:focus:ring-c-danger/20 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-c-hover file:px-2.5 file:py-1 file:text-ui file:font-medium file:text-c-fg hover:file:bg-c-border";
+// Defined in ui.tsx (a server-safe module) so server pages get the real class string; re-exported here for client components.
+export { inputClass };
 
 export function Field({
   label,
@@ -409,7 +407,7 @@ export function Dialog({
           if (e.target === ref.current) close();
         }}
         className={cn(
-          "c-dialog m-auto w-[calc(100%-2rem)] rounded-xl border border-c-border bg-c-surface p-0 text-c-fg shadow-c-lg backdrop:bg-black/45 backdrop:backdrop-blur-[2px]",
+          "c-dialog c-glass-dialog m-auto w-[calc(100%-2rem)] overflow-hidden rounded-2xl border border-c-border bg-c-surface p-0 text-c-fg shadow-c-lg backdrop:bg-[#151515]/55 backdrop:backdrop-blur-[3px]",
           size === "sm" && "max-w-md",
           size === "md" && "max-w-xl",
           size === "lg" && "max-w-3xl",
@@ -417,12 +415,12 @@ export function Dialog({
       >
         {open && (
           <div className="max-h-[85dvh] overflow-y-auto">
-            <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-c-divider bg-c-surface px-5 py-4">
+            <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-c-divider bg-c-surface px-5 py-4 before:absolute before:bg-[image:var(--c-grad)] before:inset-x-0 before:top-0 before:h-[3px] before:content-['']">
               <div className="min-w-0">
-                <h2 className="text-base font-semibold tracking-[-0.01em]">{title}</h2>
+                <h2 className="text-base font-semibold tracking-[-0.015em]">{title}</h2>
                 {description && <p className="mt-0.5 text-ui text-c-muted">{description}</p>}
               </div>
-              <button type="button" onClick={close} className="-mr-1 rounded-lg p-1.5 text-c-subtle transition-colors hover:bg-c-hover hover:text-c-fg" aria-label="Close">
+              <button type="button" onClick={close} className="c-icon-btn -mr-1 rounded-full p-1.5 text-c-subtle transition-colors hover:bg-c-hover hover:text-c-fg" aria-label="Close">
                 <X className="size-4" />
               </button>
             </header>

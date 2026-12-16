@@ -1,6 +1,8 @@
 import { Filter, History } from "lucide-react";
 import type { Metadata } from "next";
-import { inputClass, SearchInput } from "@/components/crm/forms";
+import { SearchInput } from "@/components/crm/forms";
+// From ui.tsx, not forms.tsx: forms.tsx is a client module, so a server page importing a value from it gets a stub, not the class string.
+import { inputClass } from "@/components/crm/ui";
 import { SettingsNav } from "@/components/crm/SettingsNav";
 import { Card, EmptyState, FilterBar, PageHeader, Pagination, ResultCount, Table, TBody, THead, buttonClass, withParams } from "@/components/crm/ui";
 import { can, requirePermission } from "@/crm/auth/dal";

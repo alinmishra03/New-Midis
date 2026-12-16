@@ -13,7 +13,7 @@ export default function EmployeesLoading() {
         <Skeleton className="h-7 w-40" />
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>
-      <div className="overflow-hidden rounded-xl border border-c-border bg-c-surface shadow-c">
+      <div className="c-glass overflow-hidden rounded-xl border border-c-border bg-c-surface shadow-c">
         <div className="flex flex-col gap-2 border-b border-c-divider bg-c-surface-2/60 px-5 py-3 sm:flex-row sm:items-center">
           <Skeleton className="h-9 w-full sm:max-w-80" />
           <Skeleton className="h-9 w-full sm:w-48" />

@@ -10,13 +10,14 @@ export type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSize = "md", className?: string) {
   return cn(
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap select-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
-    size === "sm" && "h-8 px-3 text-ui",
-    size === "md" && "h-9 px-3.5 text-sm",
-    size === "lg" && "h-11 px-5 text-sm",
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap select-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+    size === "sm" && "h-8 px-3.5 text-ui",
+    size === "md" && "h-9 px-4 text-sm",
+    size === "lg" && "h-11 px-6 text-sm",
     size === "icon" && "size-9",
-    variant === "primary" && "bg-c-accent text-c-on-accent shadow-c hover:bg-c-accent-hover hover:shadow-[0_1px_2px_rgb(0_0_0/0.08),0_4px_12px_-6px_rgb(239_135_22/0.5)]",
-    variant === "secondary" && "border border-c-border bg-c-surface text-c-fg shadow-c hover:border-c-border-strong hover:bg-c-hover",
+    // Brand gradient + white text (globals.css .c-btn-primary); bg-c-accent is the fallback colour underneath.
+    variant === "primary" && "c-btn-primary bg-c-accent font-semibold",
+    variant === "secondary" && "c-btn-secondary border border-c-border bg-c-surface text-c-fg shadow-c hover:border-c-accent/35 hover:bg-c-surface",
     variant === "ghost" && "text-c-muted hover:bg-c-hover hover:text-c-fg",
     variant === "subtle" && "bg-c-hover text-c-fg hover:bg-c-border",
     variant === "danger" && "border border-c-danger/30 bg-c-danger-soft text-c-danger hover:border-c-danger/60 hover:bg-c-danger/15",
@@ -43,10 +44,17 @@ export function ButtonLink({
   return <Link className={buttonClass(variant, size, className)} {...props} />;
 }
 
+/* ------------------------------------------------------------------- inputs */
+
+// `c-input` lets the theme give selects one consistent chevron (globals.css). The vertical padding makes a
+// single-line input exactly the height of a default button (2.25rem), so fields and buttons line up in a row.
+export const inputClass =
+  "c-input block w-full rounded-lg border border-c-border bg-c-surface px-3.5 py-[0.4375rem] text-sm text-c-fg shadow-c placeholder:text-c-subtle transition-[border-color,box-shadow,background-color] duration-150 hover:border-c-border-strong focus:border-c-accent focus:bg-c-surface focus:outline-none focus-visible:outline-none focus:ring-3 focus:ring-c-accent/20 disabled:cursor-not-allowed disabled:bg-c-surface-2 disabled:opacity-60 aria-invalid:border-c-danger aria-invalid:focus:ring-c-danger/20 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-c-hover file:px-2.5 file:py-1 file:text-ui file:font-medium file:text-c-fg hover:file:bg-c-border";
+
 /* -------------------------------------------------------------------- cards */
 
 export function Card({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cn("rounded-xl border border-c-border bg-c-surface shadow-c", className)} {...props} />;
+  return <section className={cn("c-glass rounded-xl border border-c-border bg-c-surface shadow-c transition-shadow duration-200", className)} {...props} />;
 }
 
 export function CardHeader({
@@ -63,9 +71,9 @@ export function CardHeader({
   return (
     // A fixed minimum height keeps headers with and without an action button the same size across a row of cards.
     // A title alone centres against its action; with a description the action stays beside the title at the top.
-    <header className={cn("flex min-h-14 justify-between gap-3 border-b border-c-divider px-5 py-3", description ? "items-start" : "items-center", className)}>
+    <header className={cn("flex min-h-15 justify-between gap-3 border-b border-c-divider px-5 py-3.5", description ? "items-start" : "items-center", className)}>
       <div className="min-w-0">
-        <h2 className="text-md font-semibold tracking-[-0.01em] text-c-fg">{title}</h2>
+        <h2 className="text-md font-semibold tracking-[-0.015em] text-c-fg">{title}</h2>
         {description && <p className="mt-0.5 text-ui text-c-muted">{description}</p>}
       </div>
       {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
@@ -185,7 +193,7 @@ export function PageHeader({
       {breadcrumb && breadcrumb.length > 0 && <Breadcrumb items={breadcrumb} className="mb-3" />}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-[-0.02em] text-c-fg sm:text-2xl">{title}</h1>
+          <h1 className="text-xl font-semibold tracking-[-0.025em] text-c-fg sm:text-[1.75rem] sm:leading-tight">{title}</h1>
           {description && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-c-muted">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end sm:pt-0.5">{actions}</div>}
@@ -227,7 +235,7 @@ export function Breadcrumb({ items, className }: { items: { label: string; href?
 export function FilterBar({ className, children, ...props }: ComponentProps<"form">) {
   return (
     <form
-      className={cn("flex flex-col gap-2 border-b border-c-divider bg-c-surface-2/60 px-5 py-3 sm:flex-row sm:flex-wrap sm:items-center", className)}
+      className={cn("flex flex-col gap-2 border-b border-c-divider bg-c-surface-2/60 px-5 py-3.5 sm:flex-row sm:flex-wrap sm:items-center", className)}
       {...props}
     >
       {children}
@@ -255,7 +263,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 py-10 text-center", className)}>
-      {icon && <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-c-hover text-c-subtle ring-4 ring-c-surface-2 [&_svg]:size-5">{icon}</div>}
+      {icon && <div className="c-grad-soft mb-3 flex size-12 items-center justify-center rounded-full bg-c-surface-2 text-c-accent-text ring-1 ring-c-accent/15 ring-inset [&_svg]:size-5">{icon}</div>}
       <p className="text-sm font-medium text-c-fg">{title}</p>
       {description && <p className="mt-1 max-w-sm text-ui text-c-muted">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -283,16 +291,19 @@ export function StatCard({
       {/* Room for a two-line label, so values in a row of cards line up when one label wraps. */}
       <div className="flex min-h-10 items-start justify-between gap-3">
         <p className="min-w-0 text-ui font-medium text-c-muted">{label}</p>
-        {icon && <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-current/10 ring-inset [&_svg]:size-4", toneClass[tone])}>{icon}</span>}
+        {icon && (
+          <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_4px_10px_-4px_rgb(30_25_15/0.18)] ring-1 ring-current/15 ring-inset [&_svg]:size-4", toneClass[tone])}>{icon}</span>
+        )}
       </div>
-      <p className="tabular mt-3 text-2xl leading-none font-semibold tracking-[-0.02em] text-c-fg">{value}</p>
+      <p className="tabular mt-3 text-[1.875rem] leading-none font-bold tracking-[-0.04em] text-c-fg">{value}</p>
       {hint && <p className="mt-2 text-xs text-c-subtle">{hint}</p>}
     </>
   );
   // p-4 at every width: the company overview fits six of these in a row, about 150px each.
-  const cls = "block rounded-xl border border-c-border bg-c-surface p-4 shadow-c";
+  const cls = "c-glass-stat block rounded-xl border border-c-border bg-c-surface p-4 shadow-c";
   return href ? (
-    <Link href={href} className={cn(cls, "transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-c-border-strong hover:shadow-c-md motion-reduce:hover:translate-y-0")}>
+    // Hover lighting (lift, orange edge and glow) comes from the glass styles in globals.css.
+    <Link href={href} className={cls}>
       {inner}
     </Link>
   ) : (
@@ -304,7 +315,7 @@ export function ProgressBar({ value, tone = "accent", className, label }: { valu
   const v = Math.max(0, Math.min(100, Math.round(value)));
   const bar: Record<Tone, string> = {
     neutral: "bg-c-subtle",
-    accent: "bg-c-accent",
+    accent: "c-bar-accent bg-c-accent",
     success: "bg-c-success",
     danger: "bg-c-danger",
     warning: "bg-c-warning",
@@ -317,7 +328,7 @@ export function ProgressBar({ value, tone = "accent", className, label }: { valu
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label={label}
-      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-c-hover", className)}
+      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-c-fg/[0.07]", className)}
     >
       <div className={cn("h-full rounded-full transition-[width] duration-500", bar[tone])} style={{ width: `${v}%` }} />
     </div>
@@ -422,14 +433,14 @@ export function Table({ children, className }: { children: ReactNode; className?
 // line up with the card's own 1.25rem padding, so a table sits flush under its CardHeader.
 export function THead({ children }: { children: ReactNode }) {
   return (
-    <thead className="border-b border-c-border bg-c-fg/[0.025] text-xs font-medium text-c-muted [&_th]:px-4 [&_th]:py-2.5 [&_th]:font-medium [&_th]:whitespace-nowrap [&_th:first-child]:pl-5 [&_th:last-child]:pr-5">
+    <thead className="border-b border-c-border bg-c-fg/[0.025] text-2xs font-semibold tracking-[0.05em] text-c-subtle uppercase [&_th]:px-4 [&_th]:py-3 [&_th]:font-semibold [&_th]:whitespace-nowrap [&_th:first-child]:pl-5 [&_th:last-child]:pr-5">
       {children}
     </thead>
   );
 }
 export function TBody({ children }: { children: ReactNode }) {
   return (
-    <tbody className="divide-y divide-c-divider [&_td]:px-4 [&_td]:py-3 [&_td]:align-middle [&_td:first-child]:pl-5 [&_td:last-child]:pr-5 [&_tr]:transition-colors [&_tr:hover]:bg-c-fg/[0.025]">
+    <tbody className="divide-y divide-c-divider [&_td]:px-4 [&_td]:py-3.5 [&_td]:align-middle [&_td:first-child]:pl-5 [&_td:last-child]:pr-5 [&_tr]:transition-colors [&_tr:hover]:bg-c-accent/[0.035]">
       {children}
     </tbody>
   );
@@ -454,7 +465,7 @@ export function DescriptionList({ items, columns = 2 }: { items: { label: string
 
 export function Tabs({ tabs, active }: { tabs: { key: string; label: string; href: string; count?: number }[]; active: string }) {
   return (
-    <nav aria-label="Sections" className="c-scroll-x -mx-1 mb-6 flex gap-1 overflow-x-auto border-b border-c-border px-1 [--c-scroll-cover:var(--c-bg)]">
+    <nav aria-label="Sections" className="c-scroll-x mb-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-c-border bg-c-surface p-1 shadow-c">
       {tabs.map((t) => {
         const on = t.key === active;
         return (
@@ -463,18 +474,14 @@ export function Tabs({ tabs, active }: { tabs: { key: string; label: string; hre
             href={t.href}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "group relative flex items-center gap-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors",
-              on ? "text-c-fg" : "text-c-muted hover:text-c-fg",
+              "group relative flex items-center gap-2 rounded-full px-3.5 py-1.5 text-ui font-medium whitespace-nowrap transition-colors duration-150",
+              on ? "bg-c-ink text-white shadow-c crm-dark:bg-white crm-dark:text-c-ink" : "text-c-muted hover:bg-c-hover hover:text-c-fg",
             )}
           >
             {t.label}
             {typeof t.count === "number" && t.count > 0 && (
-              <span className={cn("tabular min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-medium transition-colors", on ? "bg-c-accent-soft text-c-accent-text" : "bg-c-hover text-c-muted")}>{t.count}</span>
+              <span className={cn("tabular min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-medium transition-colors", on ? "c-grad c-on-grad" : "bg-c-hover text-c-muted")}>{t.count}</span>
             )}
-            <span
-              aria-hidden
-              className={cn("absolute inset-x-2 -bottom-px h-0.5 rounded-full transition-colors", on ? "bg-c-accent" : "bg-transparent group-hover:bg-c-border-strong")}
-            />
           </Link>
         );
       })}
@@ -490,7 +497,7 @@ export function Pagination({ page, pageSize, total, hrefFor }: { page: number; p
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-c-divider px-5 py-3 text-ui text-c-muted">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-c-divider px-5 py-3.5 text-ui text-c-muted">
       <span className="tabular">
         Showing <span className="font-medium text-c-fg">{from}–{to}</span> of <span className="font-medium text-c-fg">{total}</span>
       </span>

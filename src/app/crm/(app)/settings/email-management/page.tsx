@@ -5,7 +5,9 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import { SyncResendButton } from "@/components/crm/email-management-forms";
 import { EmailManagementNav } from "@/components/crm/EmailManagementNav";
 import { EmailStatusBadge } from "@/components/crm/email-status";
-import { inputClass, SearchInput } from "@/components/crm/forms";
+import { SearchInput } from "@/components/crm/forms";
+// From ui.tsx, not forms.tsx: forms.tsx is a client module, so a server page importing a value from it gets a stub, not the class string.
+import { inputClass } from "@/components/crm/ui";
 import { SettingsNav } from "@/components/crm/SettingsNav";
 import { Badge, Card, EmptyState, FilterBar, Notice, PageHeader, Pagination, ResultCount, StatCard, Table, TBody, THead, buttonClass, withParams } from "@/components/crm/ui";
 import { can, requireViewer } from "@/crm/auth/dal";

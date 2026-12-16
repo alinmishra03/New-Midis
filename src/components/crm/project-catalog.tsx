@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Archive, CircleAlert, ExternalLink, FolderKanban, Globe, Hammer, Rocket, ShoppingBag } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { inputClass } from "@/components/crm/forms";
+// From ui.tsx, not forms.tsx: forms.tsx is a client module, so a server page importing a value from it gets a stub, not the class string.
+import { inputClass } from "@/components/crm/ui";
 import { Avatar, Badge, Card, EmptyState, Pagination, StatusBadge, Table, TBody, THead, buttonClass, humanize, withParams } from "@/components/crm/ui";
 import { isClosed, PAGE_SIZE, SECTIONS, stageTone, type SectionKey, type SiteLink } from "@/crm/lib/project-catalog";
 import type { CatalogProject } from "@/crm/services/project-catalog";
@@ -203,9 +204,9 @@ function SummaryStrip({ total, counts }: { total: number; counts: Record<Section
             </span>
           </>
         );
-        const cls = "flex items-center gap-3 rounded-xl border border-c-border bg-c-surface px-3.5 py-3 shadow-c";
+        const cls = "c-glass-stat flex items-center gap-3 rounded-xl border border-c-border bg-c-surface px-3.5 py-3 shadow-c";
         return it.section ? (
-          <Link key={it.label} href={withParams(BASE, { view: "projects" }, { section: it.section })} className={cn(cls, "transition-colors hover:border-c-border-strong")}>
+          <Link key={it.label} href={withParams(BASE, { view: "projects" }, { section: it.section })} className={cls}>
             {body}
           </Link>
         ) : (
@@ -378,7 +379,7 @@ function Tasks({ done, total }: { done: number; total: number }) {
         {done}/{total} done
       </span>
       <span className="h-1 overflow-hidden rounded-full bg-c-hover" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Tasks done">
-        <span className="block h-full rounded-full bg-c-accent" style={{ width: `${pct}%` }} />
+        <span className="c-bar-accent block h-full rounded-full bg-c-accent" style={{ width: `${pct}%` }} />
       </span>
     </span>
   );

@@ -67,7 +67,7 @@ export default async function EmployeeProfilePage({ params, searchParams }: Page
 
       <Card className="mb-6 overflow-hidden">
         {/* A thin brand band gives the profile header a clear identity without decoration. */}
-        <div aria-hidden className="h-1 bg-c-accent" />
+        <div aria-hidden className="c-grad h-1 bg-c-accent" />
         <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
           <Avatar name={basic.fullName} photoFileId={basic.photoFileId} size={72} className="ring-4 ring-c-surface-2" />
           <div className="min-w-0 flex-1">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -37,10 +37,10 @@ export function BarList({
               <span className="truncate text-c-fg">{item.label}</span>
               <span className="tabular shrink-0 font-medium text-c-fg">{format(item.value)}</span>
             </div>
-            <div className="h-2 w-full rounded-full bg-c-hover" title={`${item.label}: ${format(item.value)}${item.hint ? ` · ${item.hint}` : ""}`}>
+            <div className="h-2 w-full rounded-full bg-c-fg/[0.07]" title={`${item.label}: ${format(item.value)}${item.hint ? ` · ${item.hint}` : ""}`}>
               <div
                 className="h-full rounded-full transition-[width] duration-700 ease-[var(--ease-out-expo)]"
-                style={{ width: `${Math.max(item.value > 0 ? 2 : 0, (item.value / max) * 100)}%`, background: "var(--viz-single)" }}
+                style={{ width: `${Math.max(item.value > 0 ? 2 : 0, (item.value / max) * 100)}%`, backgroundColor: "var(--viz-single)", backgroundImage: "var(--c-grad)" }}
               />
             </div>
           </>
@@ -85,6 +85,8 @@ export function ColumnChart({
 }) {
   const format = (v: number) => `${Math.round(v).toLocaleString("en-IN")}${suffix}`;
   const [hover, setHover] = useState<number | null>(null);
+  // Brand gradient for the columns (presentation only); the id is unique per chart instance.
+  const gradId = `c-col-${useId().replace(/:/g, "")}`;
   if (!data.length) return <p className="py-6 text-center text-ui text-c-subtle">No data yet.</p>;
 
   const max = fixedMax ?? niceMax(Math.max(...data.map((d) => d.value), 1));
@@ -102,12 +104,19 @@ export function ColumnChart({
           const y = plotH - (t / max) * plotH;
           return (
             <div key={t} className="pointer-events-none absolute inset-x-0" style={{ top: y }}>
-              <div className="ml-9 border-t" style={{ borderColor: "var(--viz-grid)" }} />
+              <div className="ml-9 border-t border-dashed" style={{ borderColor: "var(--viz-grid)" }} />
               <span className="tabular absolute -top-2 left-0 w-8 text-right text-2xs text-c-subtle">{format(t)}</span>
             </div>
           );
         })}
         <svg className="absolute top-0 right-0 left-9 overflow-visible" style={{ height: plotH, width: "calc(100% - 2.25rem)" }} viewBox={`0 0 ${W} ${plotH}`} preserveAspectRatio="none" aria-hidden>
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#ffb347" />
+              <stop offset="55%" stopColor="#f28c00" />
+              <stop offset="100%" stopColor="#e87500" />
+            </linearGradient>
+          </defs>
           {data.map((d, i) => {
             const h = d.value > 0 ? Math.max(2, (d.value / max) * plotH) : 0;
             const x = i * band + (band - colW) / 2;
@@ -119,7 +128,7 @@ export function ColumnChart({
                   width={colW}
                   height={h}
                   rx={Math.min(colW / 2, 1.2)}
-                  fill="var(--viz-single)"
+                  fill={`url(#${gradId})`}
                   opacity={hover === null || hover === i ? 1 : 0.45}
                   className="transition-opacity"
                 />
