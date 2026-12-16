@@ -2042,7 +2042,7 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
 .crm .c-grad { background-image: var(--c-grad); }
 .crm .c-grad-soft { background-image: var(--c-grad-soft); }
 
-/* Primary buttons: the orange gradient with white text and a soft orange glow on hover. */
+/* Primary buttons: the orange gradient with white text. */
 .crm .c-btn-primary {
   background-image: var(--c-grad);
   color: #fff;
@@ -2051,7 +2051,6 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
 }
 .crm .c-btn-primary:hover {
   background-image: var(--c-grad-hover);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), var(--c-glow);
 }
 
 /* Active sidebar item: a soft orange wash with a gradient bar at its edge. */
@@ -2126,13 +2125,8 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
     0 8px 24px rgb(30 25 15 / 0.045),
     0 20px 50px rgb(30 25 15 / 0.055),
     inset 0 1px 0 rgb(255 255 255 / 0.95);
-  /* Hover only: orange edge, soft orange glow, warm top reflection, deeper shadow. */
+  /* Hover only: orange-tinted edge. No glow. */
   --g-edge-hover: rgb(255 179 71 / 0.55);
-  --g-shadow-hover:
-    0 0 0 1px rgb(242 140 0 / 0.22),
-    0 14px 32px rgb(30 25 15 / 0.07),
-    0 18px 46px -12px rgb(232 117 0 / 0.3),
-    inset 0 1px 0 rgb(255 230 200 / 0.95);
   --g-blur: blur(22px) saturate(1.55);
   --g-cover: rgb(255 255 255 / 0.84);
   --g-nav-fill: rgb(255 255 255 / 0.7);
@@ -2155,9 +2149,8 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   --g-edge: rgb(255 255 255 / 0.08);
   --g-ring: rgb(0 0 0 / 0.3);
   --g-shadow: 0 0 0 1px var(--g-ring), 0 12px 32px rgb(0 0 0 / 0.35), 0 24px 56px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.06);
-  /* Hover only: a clearer orange glow than in light mode, so it reads on dark glass. */
+  /* Hover only: orange-tinted edge, slightly clearer on dark glass. No glow. */
   --g-edge-hover: rgb(242 140 0 / 0.45);
-  --g-shadow-hover: 0 0 0 1px rgb(242 140 0 / 0.38), 0 16px 40px rgb(0 0 0 / 0.45), 0 18px 46px -10px rgb(242 140 0 / 0.38), inset 0 1px 0 rgb(255 190 120 / 0.16);
   --g-cover: rgb(26 28 31 / 0.92);
   --g-nav-fill: rgb(22 24 27 / 0.72);
   --g-bar-fill: rgb(14 16 18 / 0.55);
@@ -2176,9 +2169,8 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
     --g-edge: rgb(255 255 255 / 0.08);
     --g-ring: rgb(0 0 0 / 0.3);
     --g-shadow: 0 0 0 1px var(--g-ring), 0 12px 32px rgb(0 0 0 / 0.35), 0 24px 56px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.06);
-    /* Hover only: a clearer orange glow than in light mode, so it reads on dark glass. */
+    /* Hover only: orange-tinted edge, slightly clearer on dark glass. No glow. */
     --g-edge-hover: rgb(242 140 0 / 0.45);
-    --g-shadow-hover: 0 0 0 1px rgb(242 140 0 / 0.38), 0 16px 40px rgb(0 0 0 / 0.45), 0 18px 46px -10px rgb(242 140 0 / 0.38), inset 0 1px 0 rgb(255 190 120 / 0.16);
     --g-cover: rgb(26 28 31 / 0.92);
     --g-nav-fill: rgb(22 24 27 / 0.72);
     --g-bar-fill: rgb(14 16 18 / 0.55);
@@ -2253,28 +2245,25 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
 /* --- hover-only lighting --------------------------------------------------
    Every card is neutral at rest. Interactive cards (any card that is itself a
    link, and content cards holding links or buttons; data tables and
-   data-entry forms stay still) light up only on hover: ~3px lift, orange-tinted edge, soft orange
-   glow, deeper shadow. Transform and shadow only, so nothing around them moves.
-   Keyboard focus gets the same light (no lift); touch screens get no hover. */
+   data-entry forms stay still) respond to hover with a ~3px lift and an orange-tinted edge, never a glow.
+   Transform and border only, so nothing around them moves. Keyboard focus
+   gets the edge and an outline (no lift); touch screens get no hover. */
 .crm :is(a.c-glass, a.c-glass-stat, section.c-glass:has(a[href], button):not(:has(table, input:not([type=hidden]), select, textarea))) {
-  transition: transform 300ms var(--ease-out-expo), box-shadow 300ms var(--ease-out-expo), border-color 300ms var(--ease-out-expo);
+  transition: transform 300ms var(--ease-out-expo), border-color 300ms var(--ease-out-expo);
 }
 @media (hover: hover) and (pointer: fine) {
   .crm :is(a.c-glass, a.c-glass-stat, section.c-glass:has(a[href], button):not(:has(table, input:not([type=hidden]), select, textarea))):hover {
     transform: translate3d(0, -3px, 0);
     border-color: var(--g-edge-hover);
-    box-shadow: var(--g-shadow-hover);
   }
 }
 .crm :is(a.c-glass, a.c-glass-stat):focus-visible {
   outline: 2px solid rgb(242 140 0 / 0.6);
   outline-offset: 2px;
   border-color: var(--g-edge-hover);
-  box-shadow: var(--g-shadow-hover);
 }
 .crm section.c-glass:has(:focus-visible):not(:has(table, input:not([type=hidden]), select, textarea)) {
   border-color: var(--g-edge-hover);
-  box-shadow: var(--g-shadow-hover);
 }
 
 /* --- orange gradient, AA-safe ------------------------------------------------
@@ -2287,12 +2276,11 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   color: var(--c-on-grad);
   text-shadow: none;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 -1px 0 rgb(150 60 0 / 0.15), 0 1px 2px rgb(30 25 15 / 0.1), 0 8px 18px -8px rgb(232 117 0 / 0.6);
-  transition: background-position 420ms var(--ease-out-expo), box-shadow 220ms, transform 150ms;
+  transition: background-position 420ms var(--ease-out-expo), transform 150ms;
 }
 .crm .c-btn-primary:hover {
   background-image: linear-gradient(120deg, #ffb347 0%, #f28c00 45%, #e87500 75%, #ffb347 100%);
   background-position: 60% 0;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 -1px 0 rgb(150 60 0 / 0.15), 0 2px 4px rgb(30 25 15 / 0.1), 0 14px 28px -10px rgb(232 117 0 / 0.7);
 }
 .crm .c-on-grad { color: var(--c-on-grad); }
 
@@ -2304,7 +2292,7 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
 }
 .crm .c-btn-secondary:hover {
   background-color: rgb(255 255 255 / 0.95);
-  box-shadow: 0 0 0 1px rgb(242 140 0 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.95), 0 6px 14px -4px rgb(232 117 0 / 0.22);
+  border-color: rgb(242 140 0 / 0.35);
 }
 .crm[data-theme="dark"] .c-btn-secondary { background-color: rgb(255 255 255 / 0.04); border-color: rgb(255 255 255 / 0.1); box-shadow: none; }
 @media (prefers-color-scheme: dark) {
@@ -2333,6 +2321,6 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   .crm :is(a.c-glass, a.c-glass-stat, section.c-glass):hover { transform: none; }
-  .crm :is(a.c-glass, a.c-glass-stat, section.c-glass) { transition: box-shadow 300ms, border-color 300ms; }
+  .crm :is(a.c-glass, a.c-glass-stat, section.c-glass) { transition: border-color 300ms; }
   .crm .c-btn-primary { transition: none; }
 }
