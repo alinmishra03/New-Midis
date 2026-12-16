@@ -104,7 +104,7 @@ export function ColumnChart({
           const y = plotH - (t / max) * plotH;
           return (
             <div key={t} className="pointer-events-none absolute inset-x-0" style={{ top: y }}>
-              <div className="ml-9 border-t" style={{ borderColor: "var(--viz-grid)" }} />
+              <div className="ml-9 border-t border-dashed" style={{ borderColor: "var(--viz-grid)" }} />
               <span className="tabular absolute -top-2 left-0 w-8 text-right text-2xs text-c-subtle">{format(t)}</span>
             </div>
           );

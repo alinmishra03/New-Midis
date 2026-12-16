@@ -17,7 +17,7 @@ export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSi
     size === "icon" && "size-9",
     // Brand gradient + white text (globals.css .c-btn-primary); bg-c-accent is the fallback colour underneath.
     variant === "primary" && "c-btn-primary bg-c-accent font-semibold",
-    variant === "secondary" && "border border-c-border bg-c-surface text-c-fg shadow-c hover:border-c-border-strong hover:bg-c-hover",
+    variant === "secondary" && "c-btn-secondary border border-c-border bg-c-surface text-c-fg shadow-c hover:border-c-accent/35 hover:bg-c-surface",
     variant === "ghost" && "text-c-muted hover:bg-c-hover hover:text-c-fg",
     variant === "subtle" && "bg-c-hover text-c-fg hover:bg-c-border",
     variant === "danger" && "border border-c-danger/30 bg-c-danger-soft text-c-danger hover:border-c-danger/60 hover:bg-c-danger/15",
@@ -54,7 +54,7 @@ export const inputClass =
 /* -------------------------------------------------------------------- cards */
 
 export function Card({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cn("rounded-xl border border-c-border bg-c-surface shadow-c transition-shadow duration-200", className)} {...props} />;
+  return <section className={cn("c-glass rounded-xl border border-c-border bg-c-surface shadow-c transition-shadow duration-200", className)} {...props} />;
 }
 
 export function CardHeader({
@@ -296,7 +296,7 @@ export function StatCard({
         <p className="min-w-0 text-ui font-medium text-c-muted">{label}</p>
         {icon &&
           (highlight ? (
-            <span className="c-grad flex size-8 shrink-0 items-center justify-center rounded-full text-white shadow-[var(--c-glow)] [&_svg]:size-4">{icon}</span>
+            <span className="c-grad flex size-8 shrink-0 items-center justify-center rounded-full c-on-grad shadow-[var(--c-glow)] [&_svg]:size-4">{icon}</span>
           ) : (
             <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full ring-1 ring-current/10 ring-inset [&_svg]:size-4", toneClass[tone])}>{icon}</span>
           ))}
@@ -306,7 +306,7 @@ export function StatCard({
     </>
   );
   // p-4 at every width: the company overview fits six of these in a row, about 150px each.
-  const cls = cn("block rounded-xl border border-c-border bg-c-surface p-4 shadow-c", highlight && "c-panel-dark");
+  const cls = cn("c-glass-stat block rounded-xl border border-c-border bg-c-surface p-4 shadow-c", highlight && "c-panel-dark");
   return href ? (
     <Link href={href} className={cn(cls, "transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-c-border-strong hover:shadow-c-md motion-reduce:hover:translate-y-0")}>
       {inner}
@@ -485,7 +485,7 @@ export function Tabs({ tabs, active }: { tabs: { key: string; label: string; hre
           >
             {t.label}
             {typeof t.count === "number" && t.count > 0 && (
-              <span className={cn("tabular min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-medium transition-colors", on ? "c-grad text-white" : "bg-c-hover text-c-muted")}>{t.count}</span>
+              <span className={cn("tabular min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-medium transition-colors", on ? "c-grad c-on-grad" : "bg-c-hover text-c-muted")}>{t.count}</span>
             )}
           </Link>
         );

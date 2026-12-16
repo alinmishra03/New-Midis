@@ -253,7 +253,7 @@ function SectionLoading({ id, title, description, children }: { id: string; titl
 /** Same box as a StatCard: label row, value, and the hint line when the card always has one. */
 function StatSkeleton({ icon = true, hint = false }: { icon?: boolean; hint?: boolean }) {
   return (
-    <div className="rounded-xl border border-c-border bg-c-surface p-4 shadow-c">
+    <div className="c-glass-stat rounded-xl border border-c-border bg-c-surface p-4 shadow-c">
       <div className="flex min-h-10 items-start justify-between gap-3">
         <Skeleton className="h-3.5 w-20 max-w-full" />
         {icon && <Skeleton className="size-8 shrink-0 rounded-lg" />}
@@ -267,7 +267,7 @@ function StatSkeleton({ icon = true, hint = false }: { icon?: boolean; hint?: bo
 /** Same shell as a Card with a CardHeader. `className` carries the card's usual height and column span. */
 function CardSkeleton({ className = "", description = false, children }: { className?: string; description?: boolean; children?: ReactNode }) {
   return (
-    <div className={`flex flex-col overflow-hidden rounded-xl border border-c-border bg-c-surface shadow-c ${className}`}>
+    <div className={`c-glass flex flex-col overflow-hidden rounded-xl border border-c-border bg-c-surface shadow-c ${className}`}>
       <div className="flex min-h-14 flex-col justify-center gap-1.5 border-b border-c-divider px-5 py-3">
         <Skeleton className="h-4 w-32 max-w-full" />
         {description && <Skeleton className="h-3.5 w-44 max-w-full" />}
@@ -538,7 +538,7 @@ async function TeamSection() {
     <DashboardSection id="team-h" title="My team" description="Availability, approvals and progress for the people who report to you.">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Team members" value={team.roster.length} icon={<Users />} />
-        <StatCard label="Available today" value={`${inOffice + remote}`} hint={`${inOffice} in office · ${remote} remote`} icon={<UserCheck />} tone="success" />
+        <StatCard label="Available today" value={`${inOffice + remote}`} hint={`${inOffice} in office · ${remote} remote`} icon={<UserCheck />} tone="success" highlight />
         <StatCard label="On leave today" value={s.onLeaveToday} icon={<CalendarOff />} tone="accent" />
         <StatCard label="Pending approvals" value={team.approvals.leave.length + team.approvals.wfh.length + team.approvals.corrections} icon={<ListChecks />} tone="warning" />
       </div>
@@ -587,7 +587,7 @@ async function PayrollSection() {
     <DashboardSection id="payroll-h" title="Payroll" description="The latest payroll run.">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard label="Latest run" value={overview.payroll?.label ?? "None yet"} icon={<Wallet />} href="/crm/payroll" />
-        <StatCard label="Net pay" value={overview.payroll ? inr.format(overview.payroll.net) : "—"} hint={overview.payroll ? `${overview.payroll.employees} payslips` : undefined} />
+        <StatCard label="Net pay" value={overview.payroll ? inr.format(overview.payroll.net) : "—"} hint={overview.payroll ? `${overview.payroll.employees} payslips` : undefined} highlight />
         <StatCard label="Status" value={overview.payroll ? <StatusBadge status={overview.payroll.status} /> : "—"} />
       </div>
     </DashboardSection>

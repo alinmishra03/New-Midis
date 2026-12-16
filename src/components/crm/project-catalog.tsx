@@ -204,7 +204,7 @@ function SummaryStrip({ total, counts }: { total: number; counts: Record<Section
             </span>
           </>
         );
-        const cls = "flex items-center gap-3 rounded-xl border border-c-border bg-c-surface px-3.5 py-3 shadow-c";
+        const cls = "c-glass-stat flex items-center gap-3 rounded-xl border border-c-border bg-c-surface px-3.5 py-3 shadow-c";
         return it.section ? (
           <Link key={it.label} href={withParams(BASE, { view: "projects" }, { section: it.section })} className={cn(cls, "transition-colors hover:border-c-border-strong")}>
             {body}

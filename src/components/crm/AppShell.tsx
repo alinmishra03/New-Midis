@@ -131,7 +131,7 @@ function NavList({ items, onNavigate, collapsed = false }: { items: NavItem[]; o
                       aria-hidden
                       className={cn(
                         "flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-150",
-                        active ? "c-grad text-white shadow-[var(--c-glow)]" : "text-c-subtle group-hover:bg-c-surface group-hover:text-c-accent-text",
+                        active ? "c-grad c-on-grad shadow-[var(--c-glow)]" : "text-c-subtle group-hover:bg-c-surface group-hover:text-c-accent-text",
                       )}
                     >
                       <Icon className="size-4" />
@@ -171,7 +171,7 @@ function useDismiss(open: boolean, close: () => void) {
   return ref;
 }
 
-const panel = "crm-enter absolute right-0 top-full z-50 mt-2 rounded-xl border border-c-border bg-c-surface shadow-c-md";
+const panel = "c-glass-dialog crm-enter absolute right-0 top-full z-50 mt-2 rounded-xl border border-c-border bg-c-surface shadow-c-md";
 
 /** Header icon button; `open` keeps it highlighted while its menu is showing. */
 const iconButton = (open: boolean) =>
@@ -215,7 +215,7 @@ function NotificationBell({ initialUnread }: { initialUnread: number }) {
       >
         <Bell className="size-[1.1rem]" />
         {unread > 0 && (
-          <span className="c-grad tabular absolute -top-1 -right-1 flex min-w-[1.125rem] items-center justify-center rounded-full bg-c-accent px-1 text-2xs leading-[1.125rem] font-semibold text-white ring-2 ring-c-surface">
+          <span className="c-grad tabular absolute -top-1 -right-1 flex min-w-[1.125rem] items-center justify-center rounded-full bg-c-accent px-1 text-2xs leading-[1.125rem] font-semibold c-on-grad ring-2 ring-c-surface">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -466,7 +466,7 @@ export function AppShell({
       </a>
 
       <aside className={cn("c-sidebar sticky top-0 hidden h-dvh shrink-0 py-3 pl-3 lg:block", collapsed ? "w-[5rem]" : "w-[17rem]")}>
-        <div className="h-full overflow-hidden rounded-2xl border border-c-border bg-c-surface shadow-c">{sidebar(undefined, collapsed)}</div>
+        <div className="c-glass-nav h-full overflow-hidden rounded-2xl border border-c-border bg-c-surface shadow-c">{sidebar(undefined, collapsed)}</div>
       </aside>
 
       {drawer && (
@@ -486,7 +486,7 @@ export function AppShell({
           `clip` (not `hidden`) creates no scroll container, so the sticky header still sticks. */}
       <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         {/* Horizontal padding matches <main>, so the header's edges line up with the page content. */}
-        <header className="sticky top-0 z-40 flex h-[4.5rem] shrink-0 items-center gap-2 border-b border-c-border/70 bg-c-bg/80 px-4 backdrop-blur-md sm:gap-3 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-40 flex h-[4.5rem] shrink-0 items-center gap-2 c-glass-bar border-b border-c-border/60 px-4 sm:gap-3 sm:px-6 lg:px-8">
           <button type="button" onClick={() => setDrawer(true)} className={cn(iconButton(drawer), "-ml-1.5 lg:hidden")} aria-label="Open navigation" aria-expanded={drawer}>
             <Menu className="size-5" />
           </button>

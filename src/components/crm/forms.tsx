@@ -76,7 +76,7 @@ export function Toaster() {
         <div
           key={t.id}
           role={t.tone === "error" ? "alert" : "status"}
-          className="crm-enter pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-c-border bg-c-surface p-3.5 pr-2.5 text-sm text-c-fg shadow-c-lg"
+          className="c-glass-dialog crm-enter pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-c-border bg-c-surface p-3.5 pr-2.5 text-sm text-c-fg shadow-c-lg"
         >
           {t.tone === "error" ? (
             <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-c-danger-soft text-c-danger">
@@ -407,7 +407,7 @@ export function Dialog({
           if (e.target === ref.current) close();
         }}
         className={cn(
-          "c-dialog m-auto w-[calc(100%-2rem)] overflow-hidden rounded-2xl border border-c-border bg-c-surface p-0 text-c-fg shadow-c-lg backdrop:bg-[#151515]/55 backdrop:backdrop-blur-[3px]",
+          "c-dialog c-glass-dialog m-auto w-[calc(100%-2rem)] overflow-hidden rounded-2xl border border-c-border bg-c-surface p-0 text-c-fg shadow-c-lg backdrop:bg-[#151515]/55 backdrop:backdrop-blur-[3px]",
           size === "sm" && "max-w-md",
           size === "md" && "max-w-xl",
           size === "lg" && "max-w-3xl",

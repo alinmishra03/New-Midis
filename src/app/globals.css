@@ -2116,3 +2116,225 @@ html[data-motion="reduced"] [class*="sv-"] { animation: none !important; }
   border-bottom-left-radius: calc(var(--radius-xl) - 1px);
   border-bottom-right-radius: calc(var(--radius-xl) - 1px);
 }
+
+/* ==========================================================================
+   PORTAL DESIGN SYSTEM V2: ambient light, layered glass, orange + charcoal
+   --------------------------------------------------------------------------
+   Presentation only. Surfaces are tiered so each kind of element reads as its
+   own layer:
+     .c-glass         content cards (82% white + blur), most of the UI
+     .c-glass-stat    statistic tiles (a soft top-lit reflection)
+     .c-glass-nav     floating sidebar (90%, stronger blur)
+     .c-glass-bar     top navigation (translucent over the page)
+     .c-glass-dialog  dialogs and menus (95%, deepest shadow)
+     .c-panel-dark    selected charcoal panels (dark gradient, glass insets)
+   Every translucent surface falls back to solid where backdrop-filter is not
+   supported, and phones get a more opaque, lighter-blur version.
+   ========================================================================== */
+
+/* Typography: Manrope for the portal. Tabular, lining figures for statistics. */
+.crm {
+  font-family: var(--font-manrope), var(--font-inter), system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  letter-spacing: -0.003em;
+  font-weight: 450;
+  --c-grad-dark: linear-gradient(135deg, #242424 0%, #151515 55%, #090909 100%);
+  --c-on-grad: #151515;
+  /* Glass tokens (light). */
+  --c-glass: rgb(255 255 255 / 0.8);
+  --c-glass-strong: rgb(255 255 255 / 0.9);
+  --c-glass-edge: rgb(255 255 255 / 0.75);
+  --c-glass-line: rgb(21 21 21 / 0.07);
+  --c-glass-shadow: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 1px 2px rgb(21 21 21 / 0.04), 0 12px 32px -18px rgb(21 21 21 / 0.18);
+  --c-glass-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 2px 4px rgb(21 21 21 / 0.05), 0 22px 44px -20px rgb(21 21 21 / 0.26);
+  /* Ambient light behind the app. */
+  --c-amb-1: rgb(242 140 0 / 0.16);
+  --c-amb-2: rgb(255 179 71 / 0.12);
+  --c-amb-3: rgb(21 21 21 / 0.05);
+  isolation: isolate;
+}
+.crm :is(h1, h2, h3) {
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+.crm h1 { letter-spacing: -0.035em; font-weight: 800; }
+.crm .tabular { font-variant-numeric: tabular-nums lining-nums; }
+
+/* Ambient background: soft orange glows and a faint charcoal shade, fixed behind
+   the whole portal. Pure gradients (no filter blur), so it costs nothing to scroll. */
+.crm::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(48rem 36rem at 100% -6%, var(--c-amb-1), transparent 62%),
+    radial-gradient(40rem 30rem at 38% 18%, var(--c-amb-2), transparent 65%),
+    radial-gradient(44rem 34rem at -4% 104%, var(--c-amb-3), transparent 60%),
+    radial-gradient(30rem 24rem at 92% 96%, rgb(242 140 0 / 0.07), transparent 65%),
+    linear-gradient(180deg, #f6f5f2 0%, var(--c-bg) 42%, #efeeea 100%);
+}
+
+/* --- surfaces --------------------------------------------------------------- */
+.crm .c-glass,
+.crm .c-glass-stat,
+.crm .c-glass-nav,
+.crm .c-glass-dialog {
+  border-color: var(--c-glass-edge);
+  box-shadow: var(--c-glass-shadow), 0 0 0 1px var(--c-glass-line);
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
+  backdrop-filter: blur(16px) saturate(1.35);
+}
+.crm .c-glass { background-color: var(--c-glass); }
+.crm .c-glass-stat {
+  background-color: var(--c-glass);
+  background-image: linear-gradient(165deg, rgb(255 255 255 / 0.85) 0%, rgb(255 255 255 / 0.35) 55%, rgb(255 247 236 / 0.35) 100%);
+}
+.crm .c-glass-nav {
+  background-color: var(--c-glass-strong);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0) 30%);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
+}
+.crm .c-glass-dialog {
+  background-color: rgb(255 255 255 / 0.95);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 0 0 1px var(--c-glass-line), 0 32px 64px -24px rgb(21 21 21 / 0.35);
+}
+.crm .c-glass-bar {
+  background-color: rgb(246 245 242 / 0.62);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+/* Lift on hover for interactive cards (stat tiles, quick links). No layout shift. */
+.crm a.c-glass-stat,
+.crm a.c-glass {
+  transition: box-shadow 220ms var(--ease-out-expo), transform 220ms var(--ease-out-expo), border-color 220ms;
+}
+.crm a.c-glass-stat:hover,
+.crm a.c-glass:hover {
+  box-shadow: var(--c-glass-shadow-hover), 0 0 0 1px rgb(242 140 0 / 0.22);
+  transform: translateY(-2px);
+}
+
+/* Charcoal gradient panels with glass insets. Higher specificity than .c-glass. */
+.crm .c-panel-dark.c-panel-dark {
+  --c-surface-2: rgb(255 255 255 / 0.05);
+  --c-hover: rgb(255 255 255 / 0.08);
+  --c-border: rgb(255 255 255 / 0.1);
+  --c-divider: rgb(255 255 255 / 0.08);
+  background-color: #151515;
+  background-image:
+    radial-gradient(28rem 18rem at 105% -10%, rgb(242 140 0 / 0.28), transparent 60%),
+    radial-gradient(18rem 14rem at -10% 110%, rgb(255 179 71 / 0.08), transparent 60%),
+    var(--c-grad-dark);
+  border-color: rgb(255 255 255 / 0.06);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.08) inset, 0 24px 48px -22px rgb(9 9 9 / 0.55), 0 2px 6px rgb(9 9 9 / 0.18);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.crm a.c-panel-dark:hover {
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.08) inset, 0 30px 56px -22px rgb(9 9 9 / 0.6), 0 0 0 1px rgb(242 140 0 / 0.35);
+}
+
+/* --- orange gradient, AA-safe --------------------------------------------------
+   Text and icons on the orange gradient are charcoal (#151515): 6.7:1 on the
+   deepest stop, 11:1 on the lightest. White on bright orange is ~2.5:1. */
+.crm .c-btn-primary {
+  background-image: linear-gradient(120deg, #ffb347 0%, #f28c00 45%, #e87500 75%, #ffb347 100%);
+  background-size: 220% 100%;
+  background-position: 0% 0;
+  color: var(--c-on-grad);
+  text-shadow: none;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 1px 2px rgb(21 21 21 / 0.1), 0 6px 16px -8px rgb(232 117 0 / 0.55);
+  transition: background-position 420ms var(--ease-out-expo), box-shadow 220ms, transform 150ms;
+}
+.crm .c-btn-primary:hover {
+  background-image: linear-gradient(120deg, #ffb347 0%, #f28c00 45%, #e87500 75%, #ffb347 100%);
+  background-position: 60% 0;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 2px 4px rgb(21 21 21 / 0.1), 0 12px 24px -10px rgb(232 117 0 / 0.65);
+}
+.crm .c-on-grad { color: var(--c-on-grad); }
+
+/* Active sidebar item: warm glass pill with an orange edge glow. */
+.crm .c-nav-active {
+  background-image: linear-gradient(100deg, rgb(255 179 71 / 0.22) 0%, rgb(242 140 0 / 0.1) 55%, rgb(242 140 0 / 0.02) 100%);
+  box-shadow: inset 0 0 0 1px rgb(242 140 0 / 0.2), 0 6px 16px -10px rgb(232 117 0 / 0.45);
+}
+
+/* Secondary buttons read as glass chips on tinted surfaces. */
+.crm .c-btn-secondary {
+  background-color: rgb(255 255 255 / 0.85);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 2px rgb(21 21 21 / 0.05);
+}
+.crm .c-panel-dark .c-btn-secondary {
+  background-color: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+/* --- dark theme ----------------------------------------------------------- */
+.crm[data-theme="dark"] {
+  --c-glass: rgb(24 26 29 / 0.72);
+  --c-glass-strong: rgb(22 24 27 / 0.84);
+  --c-glass-edge: rgb(255 255 255 / 0.07);
+  --c-glass-line: rgb(0 0 0 / 0.35);
+  --c-glass-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 16px 36px -20px rgb(0 0 0 / 0.7);
+  --c-glass-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 24px 48px -20px rgb(0 0 0 / 0.8);
+  --c-amb-1: rgb(242 140 0 / 0.14);
+  --c-amb-2: rgb(242 140 0 / 0.05);
+  --c-amb-3: rgb(255 255 255 / 0.03);
+}
+@media (prefers-color-scheme: dark) {
+  .crm[data-theme="system"] {
+    --c-glass: rgb(24 26 29 / 0.72);
+    --c-glass-strong: rgb(22 24 27 / 0.84);
+    --c-glass-edge: rgb(255 255 255 / 0.07);
+    --c-glass-line: rgb(0 0 0 / 0.35);
+    --c-glass-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 16px 36px -20px rgb(0 0 0 / 0.7);
+    --c-glass-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 24px 48px -20px rgb(0 0 0 / 0.8);
+    --c-amb-1: rgb(242 140 0 / 0.14);
+    --c-amb-2: rgb(242 140 0 / 0.05);
+    --c-amb-3: rgb(255 255 255 / 0.03);
+  }
+}
+.crm:is([data-theme="dark"])::before {
+  background:
+    radial-gradient(48rem 36rem at 100% -6%, var(--c-amb-1), transparent 62%),
+    radial-gradient(40rem 30rem at 38% 18%, var(--c-amb-2), transparent 65%),
+    radial-gradient(44rem 34rem at -4% 104%, var(--c-amb-3), transparent 60%),
+    var(--c-bg);
+}
+@media (prefers-color-scheme: dark) {
+  .crm[data-theme="system"]::before {
+    background:
+      radial-gradient(48rem 36rem at 100% -6%, var(--c-amb-1), transparent 62%),
+      radial-gradient(40rem 30rem at 38% 18%, var(--c-amb-2), transparent 65%),
+      radial-gradient(44rem 34rem at -4% 104%, var(--c-amb-3), transparent 60%),
+      var(--c-bg);
+  }
+}
+.crm[data-theme="dark"] :is(.c-glass-stat, .c-glass-nav) { background-image: none; }
+.crm[data-theme="dark"] .c-glass-dialog { background-color: rgb(24 26 29 / 0.96); }
+.crm[data-theme="dark"] .c-glass-bar { background-color: rgb(14 16 18 / 0.6); }
+.crm[data-theme="dark"] .c-btn-secondary { background-color: rgb(255 255 255 / 0.04); box-shadow: none; }
+@media (prefers-color-scheme: dark) {
+  .crm[data-theme="system"] :is(.c-glass-stat, .c-glass-nav) { background-image: none; }
+  .crm[data-theme="system"] .c-glass-dialog { background-color: rgb(24 26 29 / 0.96); }
+  .crm[data-theme="system"] .c-glass-bar { background-color: rgb(14 16 18 / 0.6); }
+  .crm[data-theme="system"] .c-btn-secondary { background-color: rgb(255 255 255 / 0.04); box-shadow: none; }
+}
+
+/* --- fallbacks, phones, reduced motion --------------------------------------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .crm .c-glass, .crm .c-glass-stat, .crm .c-glass-nav, .crm .c-glass-dialog { background-color: var(--c-surface); }
+  .crm .c-glass-bar { background-color: var(--c-bg); }
+}
+@media (max-width: 639px) {
+  /* Lighter blur and more opaque glass on phones: readable and cheap to render. */
+  .crm .c-glass, .crm .c-glass-stat { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: var(--c-glass-strong); }
+  .crm .c-glass-bar { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crm a.c-glass-stat:hover, .crm a.c-glass:hover { transform: none; }
+  .crm .c-btn-primary { transition: none; }
+}

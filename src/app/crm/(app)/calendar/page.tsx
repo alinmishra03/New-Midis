@@ -110,7 +110,7 @@ async function MonthView({ from, to, today }: { from: string; to: string; today:
             const list = on(d);
             return (
               <div key={d} className={cn("min-h-20 bg-c-surface p-1 sm:min-h-28 sm:p-1.5", d === today && "bg-c-accent-soft/40")}>
-                <span className={cn("tabular inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold", d === today && "c-grad bg-c-accent text-white")}>{Number(d.slice(8))}</span>
+                <span className={cn("tabular inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold", d === today && "c-grad bg-c-accent c-on-grad")}>{Number(d.slice(8))}</span>
                 {/* Phones: a cell is ~40px wide, too narrow for a title, so it shows one coloured mark per event and the
                     full titles are listed under the grid ("This month"). The marks are hidden from screen readers there. */}
                 {list.length > 0 && (

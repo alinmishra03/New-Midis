@@ -411,7 +411,7 @@ export function ActionItems({ items }: { items: { key: string; label: string; co
       {open.map((i) => (
         <li key={i.key}>
           <Link href={i.href} className="flex items-center gap-3 px-5 py-3 text-sm transition-colors hover:bg-c-surface-2">
-            <span className="c-grad tabular flex h-6 min-w-6 items-center justify-center rounded-full bg-c-accent px-1.5 text-xs font-semibold text-white shadow-[var(--c-glow)]">{i.count}</span>
+            <span className="c-grad tabular flex h-6 min-w-6 items-center justify-center rounded-full bg-c-accent px-1.5 text-xs font-semibold c-on-grad shadow-[var(--c-glow)]">{i.count}</span>
             <span className="flex-1">{i.label}</span>
             <ArrowRight className="size-4 text-c-subtle" />
           </Link>
@@ -428,7 +428,7 @@ export function QuickLinks({ links }: { links: { label: string; href: string; ic
         <Link
           key={l.href}
           href={l.href}
-          className="group flex items-center gap-3 rounded-xl border border-c-border bg-c-surface px-3 py-2.5 text-sm font-medium text-c-fg transition-[border-color,background-color,box-shadow] duration-150 hover:border-c-accent/40 hover:bg-c-accent-soft/40 hover:shadow-c"
+          className="c-glass group flex items-center gap-3 rounded-xl border border-c-border bg-c-surface px-3 py-2.5 text-sm font-medium text-c-fg transition-[border-color,background-color,box-shadow] duration-150 hover:border-c-accent/40 hover:bg-c-accent-soft/40 hover:shadow-c"
         >
           <span className="c-grad-soft flex size-8 shrink-0 items-center justify-center rounded-full bg-c-accent-soft text-c-accent-text ring-1 ring-c-accent/15 ring-inset [&_svg]:size-4">{l.icon}</span>
           <span className="min-w-0 flex-1 leading-snug">{l.label}</span>
