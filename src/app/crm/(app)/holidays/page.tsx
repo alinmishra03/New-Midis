@@ -12,6 +12,7 @@ import {
   HOLIDAY_CLASSIFICATIONS,
   HOLIDAY_CLASSIFICATION_HINT,
   HOLIDAY_CLASSIFICATION_LABEL,
+  HOLIDAY_LISTS,
   HOLIDAY_LIST_LABEL,
   IMPORT_GROUPS,
   IMPORT_GROUP_HINT,
@@ -356,6 +357,8 @@ export default async function HolidaysPage({ searchParams }: PageProps<"/crm/hol
 
 /** Choose the lists to import, see exactly what would be added, then confirm. Nothing is saved until the confirmation. */
 function ImportPanel({ year, groups, preview, hasCatalogue, previousYear, closeHref }: { year: number; groups: string[]; preview: ImportPreview | null; hasCatalogue: boolean; previousYear: boolean; closeHref: string }) {
+  const catalogue = holidayCatalogue(year);
+  const sourceLists = preview ? HOLIDAY_LISTS.filter((l) => preview.items.some((i) => i.lists.includes(l))) : [];
   const stat = (label: string, value: number) => (
     <div className="rounded-lg border border-c-border bg-c-surface-2 px-3 py-2">
       <dt className="text-xs text-c-muted">{label}</dt>
@@ -420,6 +423,19 @@ function ImportPanel({ year, groups, preview, hasCatalogue, previousYear, closeH
               <p className="px-5 pb-3 text-xs text-c-muted">
                 Of the new holidays, {preview.totals.mandatory} would be company days off (national holidays). All others are saved as government reference, restricted or bank holidays and change no attendance, leave or payroll calculation until HR approves them.
               </p>
+              {sourceLists.length > 0 && catalogue && (
+                <div className="border-t border-c-divider px-5 py-3 text-xs text-c-muted">
+                  <h3 className="mb-1 font-medium text-c-fg">Source authority and reference of the chosen lists</h3>
+                  <ul className="space-y-1">
+                    {sourceLists.map((l) => (
+                      <li key={l} className="wrap-break-word">
+                        <span className="font-medium">{HOLIDAY_LIST_LABEL[l]}:</span> {catalogue.lists[l].authority}
+                        {catalogue.lists[l].reference && ` — ${catalogue.lists[l].reference}`}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {preview.items.length > 0 && (
                 <div className="max-h-112 overflow-y-auto border-t border-c-divider">
                   <Table>
