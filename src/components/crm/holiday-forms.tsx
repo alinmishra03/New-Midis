@@ -3,7 +3,20 @@
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { saveHolidayAction } from "@/app/crm/(app)/holidays/actions";
-import { ALL_LOCATIONS, DEFAULT_OFFICE_LOCATION, HOLIDAY_CATEGORIES, HOLIDAY_CATEGORY_LABEL, type HolidayCategory } from "@/crm/lib/holiday-calendar";
+import {
+  ALL_LOCATIONS,
+  classificationType,
+  COMPANY_SECTOR,
+  DEFAULT_OFFICE_LOCATION,
+  HOLIDAY_CATEGORIES,
+  HOLIDAY_CATEGORY_LABEL,
+  HOLIDAY_CLASSIFICATIONS,
+  HOLIDAY_CLASSIFICATION_HINT,
+  HOLIDAY_CLASSIFICATION_LABEL,
+  HOLIDAY_SECTORS,
+  type HolidayCategory,
+  type HolidayClassification,
+} from "@/crm/lib/holiday-calendar";
 import { ActionForm, CheckboxField, Dialog, FormActions, SelectField, SubmitButton, TextAreaField, TextField } from "./forms";
 import { buttonClass } from "./ui";
 
@@ -11,10 +24,12 @@ export type HolidayFormValues = {
   id: string;
   name: string;
   date: string;
-  type: "public" | "optional";
+  classification: HolidayClassification;
   category: HolidayCategory;
   location: string;
+  sector: string;
   description: string | null;
+  sourceAuthority: string | null;
   source: string | null;
   dateTentative: boolean;
   isActive: boolean;
@@ -22,13 +37,13 @@ export type HolidayFormValues = {
 
 /** Add a holiday, or edit one when `holiday` is given. The server re-checks permission and every field. */
 export function HolidayDialog({ holiday, defaultDate, locations }: { holiday?: HolidayFormValues; defaultDate?: string; locations: string[] }) {
-  const [type, setType] = useState<"public" | "optional">(holiday?.type ?? "public");
+  const [classification, setClassification] = useState<HolidayClassification>(holiday?.classification ?? "mandatory_company");
   const [category, setCategory] = useState<HolidayCategory>(holiday?.category ?? "company");
   const places = [...new Set([ALL_LOCATIONS, DEFAULT_OFFICE_LOCATION, ...locations])];
   return (
     <Dialog
       title={holiday ? "Edit holiday" : "Add a holiday"}
-      description="Mandatory holidays are days off for everyone and are left out of attendance, leave counts and payroll working days. Optional holidays change nothing unless an employee takes one as leave."
+      description="Only a Mandatory Company Holiday or a Company Special Holiday is a day off: those are left out of attendance, leave counts and payroll working days. Every other kind is shown for information and changes nothing."
       trigger={(open) =>
         holiday ? (
           <button type="button" onClick={open} className={buttonClass("ghost", "icon")} aria-label={`Edit ${holiday.name}`}>
@@ -48,18 +63,16 @@ export function HolidayDialog({ holiday, defaultDate, locations }: { holiday?: H
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Date" name="date" type="date" defaultValue={holiday?.date ?? defaultDate} required />
             <SelectField
-              label="Status"
-              name="type"
-              value={type}
+              label="Holiday type"
+              name="classification"
+              value={classification}
+              hint={HOLIDAY_CLASSIFICATION_HINT[classification]}
               onChange={(e) => {
-                const v = e.target.value === "optional" ? "optional" : "public";
-                setType(v);
-                if (v === "public" && category === "optional") setCategory("company");
+                const v = e.target.value as HolidayClassification;
+                setClassification(v);
+                if (classificationType(v) === "public" && category === "optional") setCategory("company");
               }}
-              options={[
-                { value: "public", label: "Mandatory (day off for all)" },
-                { value: "optional", label: "Optional (restricted holiday)" },
-              ]}
+              options={HOLIDAY_CLASSIFICATIONS.map((c) => ({ value: c, label: HOLIDAY_CLASSIFICATION_LABEL[c] }))}
             />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -70,19 +83,28 @@ export function HolidayDialog({ holiday, defaultDate, locations }: { holiday?: H
               onChange={(e) => {
                 const v = e.target.value as HolidayCategory;
                 setCategory(v);
-                if (v === "optional") setType("optional");
+                if (v === "optional" && classificationType(classification) === "public") setClassification("optional_company");
               }}
               options={HOLIDAY_CATEGORIES.map((c) => ({ value: c, label: HOLIDAY_CATEGORY_LABEL[c] }))}
             />
-            <TextField label="Applies to" name="location" list="holiday-locations" defaultValue={holiday?.location ?? DEFAULT_OFFICE_LOCATION} maxLength={80} hint="An office location, or “All locations”." />
+            <TextField label="Applicable location" name="location" list="holiday-locations" defaultValue={holiday?.location ?? DEFAULT_OFFICE_LOCATION} maxLength={80} hint="An office location, or “All locations”." />
             <datalist id="holiday-locations">
               {places.map((p) => (
                 <option key={p} value={p} />
               ))}
             </datalist>
           </div>
-          <TextAreaField label="Description" name="description" rows={2} defaultValue={holiday?.description ?? ""} maxLength={500} />
-          <TextField label="Source of the date" name="source" defaultValue={holiday?.source ?? ""} maxLength={300} hint="The notification or reference the date was taken from." />
+          <TextField label="Applicable sector" name="sector" list="holiday-sectors" defaultValue={holiday?.sector ?? COMPANY_SECTOR} maxLength={80} hint="Who observes it: the company, government offices or banks." />
+          <datalist id="holiday-sectors">
+            {HOLIDAY_SECTORS.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+          <TextAreaField label="Description" name="description" rows={2} defaultValue={holiday?.description ?? ""} maxLength={600} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <TextField label="Source authority" name="sourceAuthority" defaultValue={holiday?.sourceAuthority ?? ""} maxLength={200} hint="Who declared it, e.g. Midis HR or Government of Punjab." />
+            <TextField label="Source reference" name="source" defaultValue={holiday?.source ?? ""} maxLength={600} hint="The notification, circular or policy it comes from." />
+          </div>
           <CheckboxField label="Date is tentative" name="dateTentative" defaultChecked={holiday?.dateTentative ?? false} hint="For dates that depend on the sighting of the moon or are not yet confirmed." />
           <CheckboxField label="Active" name="isActive" defaultChecked={holiday?.isActive ?? true} hint="Inactive holidays are hidden from employees and ignored in every calculation." />
           <FormActions>

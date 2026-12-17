@@ -71,6 +71,13 @@
       "when": 1797489235037,
       "tag": "0009_holiday_calendar",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797506784302,
+      "tag": "0010_holiday_classification",
+      "breakpoints": true
     }
   ]
 }

@@ -79,6 +79,7 @@ export const requestStatus = pgEnum("request_status", [
 export const halfDaySession = pgEnum("half_day_session", ["none", "first_half", "second_half"]);
 export const holidayType = pgEnum("holiday_type", ["public", "optional"]);
 export const holidayCategory = pgEnum("holiday_category", ["national", "company", "regional", "religious", "optional"]);
+export const holidayClassification = pgEnum("holiday_classification", ["mandatory_company", "company_special", "optional_company", "restricted", "government_reference", "bank"]);
 export const projectStatus = pgEnum("project_status", [
   "planning",
   "active",
@@ -251,10 +252,13 @@ export const workSchedules = pgTable("work_schedules", {
 });
 
 /**
- * The company holiday calendar. `type` decides what a holiday does:
- * "public" is a mandatory day off (excluded from attendance, leave counts and
- * payroll working days); "optional" is a restricted holiday that changes
- * nothing unless the employee takes it as leave. Only active rows count.
+ * The holiday calendar. `type` decides what a holiday does: "public" is a
+ * company day off (excluded from attendance, leave counts and payroll working
+ * days); "optional" changes nothing unless the employee takes it as leave.
+ * `classification` says what the holiday is to Midis; only the two company
+ * day-off classifications are ever stored as "public", so a government or
+ * bank holiday kept for reference never affects a calculation. Only active
+ * rows count.
  */
 export const holidays = pgTable(
   "holidays",
@@ -265,6 +269,11 @@ export const holidays = pgTable(
     type: holidayType("type").notNull().default("public"),
     description: text("description"),
     category: holidayCategory("category").notNull().default("company"),
+    classification: holidayClassification("classification").notNull().default("mandatory_company"),
+    /** Who observes it: the company, government offices or banks. */
+    sector: text("sector").notNull().default("Midis (company policy)"),
+    /** Who declared the holiday; `source` holds the notification or reference. */
+    sourceAuthority: text("source_authority"),
     /** The office the holiday applies to; "All locations" for a company-wide one. */
     location: text("location").notNull().default("All locations"),
     /** Inactive holidays are kept for the record but are ignored everywhere. */
