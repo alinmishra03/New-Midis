@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { EmailStatusBadge } from "@/components/crm/email-status";
 import { Badge, Card, CardBody, CardHeader, DescriptionList, Notice, PageHeader } from "@/components/crm/ui";
 import { requireViewer } from "@/crm/auth/dal";
-import { ADMIN_EVENTS, EXTERNAL_SOURCE, WORKFLOW_EMAILS, categoryLabel } from "@/crm/lib/email-categories";
+import { ADMIN_EVENTS, EXTERNAL_SOURCE, RETIRED_EVENT_LABELS, WORKFLOW_EMAILS, categoryLabel } from "@/crm/lib/email-categories";
 import { formatDateTime } from "@/crm/lib/time";
 import { getCompany } from "@/crm/services/company";
 import { EmailSchemaMissing } from "@/components/crm/EmailSchemaMissing";
@@ -31,7 +31,7 @@ const EVENT_LABEL: Record<string, string> = {
   "email.clicked": "A link was clicked",
 };
 
-const actionLabel = (action: string) => (ADMIN_EVENTS as Record<string, { label: string }>)[action]?.label ?? WORKFLOW_EMAILS.find((w) => w.action === action)?.label ?? (action === "email.test" ? "Test email" : action);
+const actionLabel = (action: string) => (ADMIN_EVENTS as Record<string, { label: string }>)[action]?.label ?? WORKFLOW_EMAILS.find((w) => w.action === action)?.label ?? RETIRED_EVENT_LABELS[action] ?? (action === "email.test" ? "Test email" : action);
 
 /** Super Admin only: one email's trigger, sending history and Resend response. Never the body, links or any secret. */
 export default async function EmailDetailPage({ params }: PageProps<"/crm/settings/email-management/[id]">) {

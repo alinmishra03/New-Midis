@@ -542,7 +542,7 @@ async function main() {
   check("changing an address to one already in the list is refused", await rejects(M.updateRecipient(vSa!, mixed.id, { email: addr("ops").toUpperCase(), name: null, isActive: true, categories: [] })));
   check("each category lists the addresses that receive it", (await M.getNotificationSettings(vSa!)).categories.find((c) => c.key === "system")!.recipients.some((r) => r.email === addr("renamed")));
   before = calls.length;
-  const toRenamed = await deliverAdminNotification("system.auto_checkout_failed", { entityType: "system", entityId: `sel-${run}`, actorUserId: null, headline: "x" });
+  const toRenamed = await deliverAdminNotification("system.email_rejected", { entityType: "system", entityId: `sel-${run}`, actorUserId: null, headline: "x" });
   check("a category's notification goes to the addresses selected for it", toRenamed.sent >= 1 && calls.slice(before).some((c) => c.to === addr("renamed")), calls.slice(before).map((c) => c.to));
   await M.updateRecipient(vSa!, mixed.id, { name: "Second label", isActive: false, categories: ["system"] });
   check("editing without a new address keeps the address; disabling is recorded", (await find(addr("renamed")))?.isActive === false);

@@ -19,8 +19,6 @@ export type CheckInState = {
   scheduleStart: string;
   checkInAt: string | null;
   checkOutAt: string | null;
-  /** Check-out was set by the 19:00 automatic check-out. */
-  checkOutAuto: boolean;
   workMode: "office" | "remote" | null;
   lateMinutes: number;
   breakMinutes: number;
@@ -56,9 +54,7 @@ export function CheckInCard({ state }: { state: CheckInState }) {
       : state.workedMinutes;
 
   const status = state.checkOutAt
-    ? state.checkOutAuto
-      ? { label: "Auto Checked Out", tone: "info" as const }
-      : { label: "Checked out", tone: "neutral" as const }
+    ? { label: "Checked out", tone: "neutral" as const }
     : state.openBreakStartedAt
       ? { label: "On a break", tone: "warning" as const }
       : state.checkInAt
@@ -92,7 +88,6 @@ export function CheckInCard({ state }: { state: CheckInState }) {
           <dt className="text-xs text-c-subtle">Check-out</dt>
           <dd className="tabular mt-0.5 font-semibold">
             {state.checkOutAt ? time(state.checkOutAt, state.timezone) : "—"}
-            {state.checkOutAuto && <span className="ml-1 text-xs font-normal text-c-subtle">(auto)</span>}
           </dd>
         </div>
         <div>
