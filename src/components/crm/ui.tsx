@@ -108,7 +108,7 @@ export function Badge({ tone = "neutral", children, className, dot }: { tone?: T
   );
 }
 
-/** Marks a check-out set by the 19:00 automatic check-out, not by the employee. */
+/** Marks a past check-out set by the former 19:00 automatic check-out (removed), not by the employee. */
 export function AutoCheckoutBadge({ className }: { className?: string }) {
   return (
     <Badge tone="info" className={cn("ml-1.5 align-middle", className)}>

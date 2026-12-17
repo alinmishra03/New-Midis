@@ -35,7 +35,7 @@ export const ADMIN_CATEGORIES: { key: AdminCategoryKey; label: string; descripti
   { key: "onboarding", label: "Employee onboarding and account creation", description: "A new employee record and account is created, directly or by hiring a candidate." },
   { key: "profile_updates", label: "Employee profile updates", description: "Employment or personal details edited, sign-in email changed, an employee deactivated or reactivated." },
   { key: "attendance", label: "Attendance and late arrivals", description: "An employee checks in after their shift's grace period." },
-  { key: "attendance_exceptions", label: "Check-in and check-out exceptions", description: "Missed check-outs closed automatically, attendance corrections requested or decided, HR edits to a day's times." },
+  { key: "attendance_exceptions", label: "Check-in and check-out exceptions", description: "Attendance corrections requested or decided, HR edits to a day's times." },
   { key: "leave_requests", label: "Leave requests", description: "An employee applies for leave." },
   { key: "leave_decisions", label: "Leave approvals and rejections", description: "A leave request is approved or rejected, or approved leave is cancelled." },
   { key: "wfh", label: "Work from home requests", description: "A work-from-home request is submitted, approved or rejected." },
@@ -44,7 +44,7 @@ export const ADMIN_CATEGORIES: { key: AdminCategoryKey; label: string; descripti
   { key: "recruitment", label: "Recruitment and applications", description: "A candidate is added, an interview is scheduled, or a candidate is hired." },
   { key: "payroll", label: "Payroll processing and important payroll events", description: "A pay adjustment needs approval, a payroll run is approved or marked paid. Never includes amounts." },
   { key: "documents", label: "Employee document updates", description: "A document is uploaded to or deleted from an employee's record or the company library." },
-  { key: "system", label: "System errors and important system alerts", description: "Resend rejects a CRM email, or the automatic check-out job fails." },
+  { key: "system", label: "System errors and important system alerts", description: "Resend rejects a CRM email." },
 ];
 
 export const EMAIL_CATEGORIES: { key: EmailCategoryKey; label: string }[] = [
@@ -78,7 +78,6 @@ export const ADMIN_EVENTS = {
   "employee.deactivated": { categories: ["profile_updates"], module: "Employees", label: "Employee deactivated" },
   "employee.reactivated": { categories: ["profile_updates"], module: "Employees", label: "Employee reactivated" },
   "attendance.late_check_in": { categories: ["attendance"], module: "Attendance", label: "Late check-in" },
-  "attendance.auto_checked_out": { categories: ["attendance_exceptions"], module: "Attendance", label: "Missed check-outs closed automatically" },
   "attendance.correction_requested": { categories: ["attendance_exceptions"], module: "Attendance", label: "Attendance correction requested" },
   "attendance.correction_decided": { categories: ["attendance_exceptions"], module: "Attendance", label: "Attendance correction approved or rejected" },
   "attendance.hr_edited": { categories: ["attendance_exceptions"], module: "Attendance", label: "Attendance edited by HR" },
@@ -101,10 +100,15 @@ export const ADMIN_EVENTS = {
   "document.uploaded": { categories: ["documents"], module: "Documents", label: "Document uploaded" },
   "document.deleted": { categories: ["documents"], module: "Documents", label: "Document deleted" },
   "system.email_rejected": { categories: ["system"], module: "System", label: "Resend rejected a CRM email" },
-  "system.auto_checkout_failed": { categories: ["system"], module: "System", label: "Automatic check-out job failed" },
 } as const satisfies Record<string, { categories: readonly AdminCategoryKey[]; module: string; label: string }>;
 
 export type AdminEventKey = keyof typeof ADMIN_EVENTS;
+
+/** Events that are no longer raised. Kept only so emails already in the activity log keep a readable label. */
+export const RETIRED_EVENT_LABELS: Record<string, string> = {
+  "attendance.auto_checked_out": "Missed check-outs closed automatically (retired)",
+  "system.auto_checkout_failed": "Automatic check-out job failed (retired)",
+};
 
 /** The events mapped to a category, for the settings screen. */
 export function eventsForCategory(key: AdminCategoryKey) {

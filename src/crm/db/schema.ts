@@ -509,8 +509,9 @@ export const attendanceRecords = pgTable(
     /** Set when HR or an approved correction last changed the times. */
     correctedAt: ts("corrected_at"),
     /**
-     * Who set the check-out: "auto" = the 19:00 automatic check-out (see
-     * services/auto-checkout.ts); null = the employee, HR or a correction.
+     * Historical only: "auto" marks a check-out set by the former 19:00
+     * automatic check-out (removed; nothing writes "auto" any more). null =
+     * the employee, HR or a correction.
      */
     checkOutSource: text("check_out_source").$type<"auto">(),
     createdAt: createdAt(),
