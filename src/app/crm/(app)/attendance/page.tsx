@@ -89,10 +89,13 @@ async function MyAttendance({ month }: { month: string }) {
     const working = schedule.workingDays.includes(isoWeekday(d)) && !(hol && hol.type === "public");
     if (r?.checkInAt) return { label: r.status === "incomplete" ? (d === today ? "Working" : summary.exempt ? "Checked in" : "No check-out") : r.status === "half_day" ? "Half day" : r.status === "absent" ? "Short day" : "Present", tone: r.status === "present" ? "success" : r.status === "half_day" || r.status === "incomplete" ? "warning" : "danger", r, remote: r.workMode === "remote" };
     if (leave) return { label: leave.halfDay === "none" ? "Leave" : "Half leave", tone: "info" };
-    if (hol) return { label: hol.name, tone: "accent" };
+    // Only a mandatory holiday is a day off. An optional (restricted) holiday is an ordinary
+    // working day, so it never hides an absence; it is only named on days with nothing else to show.
+    if (hol && hol.type === "public") return { label: hol.name, tone: "accent" };
     if (!working) return { label: "Off", tone: "muted" };
     if (d < today && !summary.exempt) return { label: "Absent", tone: "danger" };
-    return { label: remote ? "WFH" : "", tone: "muted" };
+    if (remote) return { label: "WFH", tone: "muted" };
+    return { label: hol ? `${hol.name} (optional)` : "", tone: "muted" };
   };
   const toneCls: Record<string, string> = {
     success: "bg-c-success-soft text-c-success",
@@ -195,7 +198,7 @@ async function MyAttendance({ month }: { month: string }) {
               {holidays.map((h) => (
                 <li key={h.id} className="flex gap-2">
                   <span className="tabular w-12 shrink-0 font-medium text-c-accent-text">{formatDateShort(h.date)}</span>
-                  <span className="min-w-0 wrap-break-word text-c-fg">{h.name}</span>
+                  <span className="min-w-0 wrap-break-word text-c-fg">{h.name}{h.type === "optional" && " (optional)"}</span>
                 </li>
               ))}
             </ul>

@@ -21,6 +21,7 @@ export type NavKey =
   | "recruitment"
   | "documents"
   | "calendar"
+  | "holidays"
   | "announcements"
   | "reports"
   | "settings";
@@ -39,6 +40,7 @@ export const NAV: { key: NavKey; label: string; href: string; requires?: Permiss
   { key: "recruitment", label: "Recruitment", href: "/crm/recruitment", requires: ["recruitment.manage", "onboarding.manage"] },
   { key: "documents", label: "Documents", href: "/crm/documents" },
   { key: "calendar", label: "Calendar", href: "/crm/calendar" },
+  { key: "holidays", label: "Holidays", href: "/crm/holidays" },
   { key: "announcements", label: "Announcements", href: "/crm/announcements" },
   { key: "reports", label: "Reports", href: "/crm/reports", requires: ["reports.view_team", "reports.view_all", "payroll.view"] },
   {

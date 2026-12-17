@@ -78,6 +78,7 @@ export const requestStatus = pgEnum("request_status", [
 ]);
 export const halfDaySession = pgEnum("half_day_session", ["none", "first_half", "second_half"]);
 export const holidayType = pgEnum("holiday_type", ["public", "optional"]);
+export const holidayCategory = pgEnum("holiday_category", ["national", "company", "regional", "religious", "optional"]);
 export const projectStatus = pgEnum("project_status", [
   "planning",
   "active",
@@ -249,6 +250,12 @@ export const workSchedules = pgTable("work_schedules", {
   updatedAt: updatedAt(),
 });
 
+/**
+ * The company holiday calendar. `type` decides what a holiday does:
+ * "public" is a mandatory day off (excluded from attendance, leave counts and
+ * payroll working days); "optional" is a restricted holiday that changes
+ * nothing unless the employee takes it as leave. Only active rows count.
+ */
 export const holidays = pgTable(
   "holidays",
   {
@@ -257,9 +264,21 @@ export const holidays = pgTable(
     name: text("name").notNull(),
     type: holidayType("type").notNull().default("public"),
     description: text("description"),
+    category: holidayCategory("category").notNull().default("company"),
+    /** The office the holiday applies to; "All locations" for a company-wide one. */
+    location: text("location").notNull().default("All locations"),
+    /** Inactive holidays are kept for the record but are ignored everywhere. */
+    isActive: boolean("is_active").notNull().default(true),
+    /** The date may still be revised (moon sighting, or a copied date not yet confirmed). */
+    dateTentative: boolean("date_tentative").notNull().default(false),
+    /** The notification or reference the date was taken from. */
+    source: text("source"),
+    createdById: uuid("created_by_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
+    updatedById: uuid("updated_by_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
-  (t) => [uniqueIndex("holidays_date_name_uq").on(t.date, t.name), index("holidays_date_idx").on(t.date)],
+  (t) => [uniqueIndex("holidays_date_name_location_uq").on(t.date, t.name, t.location), index("holidays_date_idx").on(t.date)],
 );
 
 /* ========================================================================== */

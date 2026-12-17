@@ -32,15 +32,20 @@ export const getScheduleForEmployee = cache(async (employeeId: string): Promise<
   return getDefaultSchedule();
 });
 
+/** Active holidays in a range, mandatory and optional. Deactivated holidays are never returned. */
 export const getHolidaysBetween = cache(async (from: ISODate, to: ISODate) => {
   return db
     .select()
     .from(holidays)
-    .where(and(gte(holidays.date, from), lte(holidays.date, to)))
-    .orderBy(holidays.date);
+    .where(and(gte(holidays.date, from), lte(holidays.date, to), eq(holidays.isActive, true)))
+    .orderBy(holidays.date, holidays.type, holidays.name);
 });
 
-/** Public (non-optional) holiday dates in a range, as a Set for quick lookup. */
+/**
+ * Mandatory ("public") holiday dates in a range, as a Set for quick lookup.
+ * Attendance, leave counts, payroll and reports all take their non-working
+ * days from here. Optional and deactivated holidays are never included.
+ */
 export async function publicHolidaySet(from: ISODate, to: ISODate): Promise<Set<string>> {
   const rows = await getHolidaysBetween(from, to);
   return new Set(rows.filter((h) => h.type === "public").map((h) => h.date));

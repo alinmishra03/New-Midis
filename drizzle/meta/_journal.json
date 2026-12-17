@@ -64,6 +64,13 @@
       "when": 1797333280831,
       "tag": "0008_remove_break_timings",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797489235037,
+      "tag": "0009_holiday_calendar",
+      "breakpoints": true
     }
   ]
 }
