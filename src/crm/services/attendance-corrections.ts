@@ -11,7 +11,8 @@ import { getCompany } from "./company";
 import { employeeDisplayName, notifyAdmins } from "./admin-notifications";
 import { managerUserId, notify, userIdForEmployee, userIdsWithPermission } from "./notifications";
 
-const MAX_DAYS_BACK = 45;
+/** How far back an employee may ask for a correction (attendance and break corrections alike). */
+export const MAX_DAYS_BACK = 45;
 
 function toInstants(date: ISODate, inTime: string | null, outTime: string | null, tz: string) {
   const checkIn = inTime ? zonedToInstant(date, inTime, tz) : null;
@@ -116,7 +117,8 @@ export function mayReviewOwnCorrection(viewer: Viewer): boolean {
   return viewer.role.key === "super_admin";
 }
 
-async function assertCanReview(viewer: Viewer, employeeId: string) {
+/** Who may decide a correction for an employee. Shared with break corrections. */
+export async function assertCanReview(viewer: Viewer, employeeId: string) {
   if (viewer.employee?.id === employeeId && !mayReviewOwnCorrection(viewer)) throw new ForbiddenError("You can't approve your own correction.");
   if (can(viewer, "attendance.manage")) return;
   if (can(viewer, "attendance.approve_team") && (await isInTeam(viewer, employeeId))) return;

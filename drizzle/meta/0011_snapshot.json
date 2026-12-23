@@ -1,6 +1,6 @@
 {
-  "id": "a4ee2421-84ea-489d-8d13-13c6b315a4ca",
-  "prevId": "c46dc982-15e2-4712-a869-3ad47c9e0f69",
+  "id": "8df25a2f-304b-4534-8264-e69b74627f4e",
+  "prevId": "32161e31-ab28-4c31-a43e-bbe0c9389f65",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -357,6 +357,249 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.attendance_break_corrections": {
+      "name": "attendance_break_corrections",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attendance_id": {
+          "name": "attendance_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "break_id": {
+          "name": "break_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "work_date": {
+          "name": "work_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_start_at": {
+          "name": "original_start_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_end_at": {
+          "name": "original_end_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_start_at": {
+          "name": "requested_start_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_end_at": {
+          "name": "requested_end_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "request_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "requested_by_id": {
+          "name": "requested_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewer_id": {
+          "name": "reviewer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "review_comment": {
+          "name": "review_comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "previous_values": {
+          "name": "previous_values",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applied_values": {
+          "name": "applied_values",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "attendance_break_corrections_employee_idx": {
+          "name": "attendance_break_corrections_employee_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "attendance_break_corrections_status_idx": {
+          "name": "attendance_break_corrections_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "attendance_break_corrections_one_pending_uq": {
+          "name": "attendance_break_corrections_one_pending_uq",
+          "columns": [
+            {
+              "expression": "break_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"attendance_break_corrections\".\"status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "attendance_break_corrections_employee_id_employees_id_fk": {
+          "name": "attendance_break_corrections_employee_id_employees_id_fk",
+          "tableFrom": "attendance_break_corrections",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "attendance_break_corrections_attendance_id_attendance_records_id_fk": {
+          "name": "attendance_break_corrections_attendance_id_attendance_records_id_fk",
+          "tableFrom": "attendance_break_corrections",
+          "tableTo": "attendance_records",
+          "columnsFrom": [
+            "attendance_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "attendance_break_corrections_break_id_attendance_breaks_id_fk": {
+          "name": "attendance_break_corrections_break_id_attendance_breaks_id_fk",
+          "tableFrom": "attendance_break_corrections",
+          "tableTo": "attendance_breaks",
+          "columnsFrom": [
+            "break_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "attendance_break_corrections_requested_by_id_users_id_fk": {
+          "name": "attendance_break_corrections_requested_by_id_users_id_fk",
+          "tableFrom": "attendance_break_corrections",
+          "tableTo": "users",
+          "columnsFrom": [
+            "requested_by_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "attendance_break_corrections_reviewer_id_users_id_fk": {
+          "name": "attendance_break_corrections_reviewer_id_users_id_fk",
+          "tableFrom": "attendance_break_corrections",
+          "tableTo": "users",
+          "columnsFrom": [
+            "reviewer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "attendance_break_corrections_end_after_start": {
+          "name": "attendance_break_corrections_end_after_start",
+          "value": "\"attendance_break_corrections\".\"requested_start_at\" is null or \"attendance_break_corrections\".\"requested_end_at\" > \"attendance_break_corrections\".\"requested_start_at\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.attendance_breaks": {
@@ -2955,83 +3198,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "category": {
-          "name": "category",
-          "type": "holiday_category",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'company'"
-        },
-        "classification": {
-          "name": "classification",
-          "type": "holiday_classification",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'mandatory_company'"
-        },
-        "sector": {
-          "name": "sector",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'Midis (company policy)'"
-        },
-        "source_authority": {
-          "name": "source_authority",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "location": {
-          "name": "location",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'All locations'"
-        },
-        "is_active": {
-          "name": "is_active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "date_tentative": {
-          "name": "date_tentative",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by_id": {
-          "name": "created_by_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_by_id": {
-          "name": "updated_by_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -3039,8 +3207,8 @@
         }
       },
       "indexes": {
-        "holidays_date_name_location_uq": {
-          "name": "holidays_date_name_location_uq",
+        "holidays_date_name_uq": {
+          "name": "holidays_date_name_uq",
           "columns": [
             {
               "expression": "date",
@@ -3050,12 +3218,6 @@
             },
             {
               "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "location",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3082,34 +3244,7 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "holidays_created_by_id_users_id_fk": {
-          "name": "holidays_created_by_id_users_id_fk",
-          "tableFrom": "holidays",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "holidays_updated_by_id_users_id_fk": {
-          "name": "holidays_updated_by_id_users_id_fk",
-          "tableFrom": "holidays",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -7241,29 +7376,6 @@
         "none",
         "first_half",
         "second_half"
-      ]
-    },
-    "public.holiday_category": {
-      "name": "holiday_category",
-      "schema": "public",
-      "values": [
-        "national",
-        "company",
-        "regional",
-        "religious",
-        "optional"
-      ]
-    },
-    "public.holiday_classification": {
-      "name": "holiday_classification",
-      "schema": "public",
-      "values": [
-        "mandatory_company",
-        "company_special",
-        "optional_company",
-        "restricted",
-        "government_reference",
-        "bank"
       ]
     },
     "public.holiday_type": {
