@@ -580,6 +580,60 @@ export const attendanceCorrections = pgTable(
   ],
 );
 
+/** What a break and its day's derived figures were at one moment (before or after a correction). */
+export type BreakCorrectionSnapshot = {
+  startAt: string;
+  endAt: string | null;
+  breakMinutes: number;
+  workedMinutes: number;
+  status: string;
+};
+
+/**
+ * Employee-requested corrections to one recorded break (e.g. a break that was
+ * never ended). Reviewed like attendance corrections; an approved one rewrites
+ * the break and recomputes the day, keeping the before and after values.
+ */
+export const attendanceBreakCorrections = pgTable(
+  "attendance_break_corrections",
+  {
+    id: id(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    attendanceId: uuid("attendance_id")
+      .notNull()
+      .references(() => attendanceRecords.id, { onDelete: "cascade" }),
+    breakId: uuid("break_id")
+      .notNull()
+      .references(() => attendanceBreaks.id, { onDelete: "cascade" }),
+    workDate: date("work_date").notNull(),
+    /** The break as it was recorded when the request was made. */
+    originalStartAt: ts("original_start_at").notNull(),
+    originalEndAt: ts("original_end_at"),
+    /** Null = keep the recorded start. */
+    requestedStartAt: ts("requested_start_at"),
+    requestedEndAt: ts("requested_end_at").notNull(),
+    reason: text("reason").notNull(),
+    status: requestStatus("status").notNull().default("pending"),
+    requestedById: uuid("requested_by_id").references(() => users.id, { onDelete: "set null" }),
+    reviewerId: uuid("reviewer_id").references(() => users.id, { onDelete: "set null" }),
+    reviewComment: text("review_comment"),
+    reviewedAt: ts("reviewed_at"),
+    /** Set on approval: the break and the day's figures before and after the change. */
+    previousValues: jsonb("previous_values").$type<BreakCorrectionSnapshot | null>(),
+    appliedValues: jsonb("applied_values").$type<BreakCorrectionSnapshot | null>(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("attendance_break_corrections_employee_idx").on(t.employeeId),
+    index("attendance_break_corrections_status_idx").on(t.status),
+    // At most one request awaiting review per break.
+    uniqueIndex("attendance_break_corrections_one_pending_uq").on(t.breakId).where(sql`${t.status} = 'pending'`),
+    check("attendance_break_corrections_end_after_start", sql`${t.requestedStartAt} is null or ${t.requestedEndAt} > ${t.requestedStartAt}`),
+  ],
+);
+
 /* ========================================================================== */
 /* Leave and work from home                                                   */
 /* ========================================================================== */

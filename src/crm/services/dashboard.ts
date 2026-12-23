@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, notInArray, o
 import { db } from "@/crm/db";
 import {
   announcements,
+  attendanceBreakCorrections,
   attendanceCorrections,
   attendanceRecords,
   auditLogs,
@@ -288,10 +289,11 @@ export async function leaveByType(scopeIds: string[] | "all") {
 export async function hrActionItems() {
   const company = await getCompany();
   const today = todayIn(company.timezone);
-  const [[leave], [wfh], [corr], [resets], onboarding, [probation]] = await Promise.all([
+  const [[leave], [wfh], [corr], [breakCorr], [resets], onboarding, [probation]] = await Promise.all([
     db.select({ n: count() }).from(leaveRequests).where(eq(leaveRequests.status, "pending")),
     db.select({ n: count() }).from(wfhRequests).where(eq(wfhRequests.status, "pending")),
     db.select({ n: count() }).from(attendanceCorrections).where(eq(attendanceCorrections.status, "pending")),
+    db.select({ n: count() }).from(attendanceBreakCorrections).where(eq(attendanceBreakCorrections.status, "pending")),
     db.select({ n: count() }).from(passwordResetRequests).where(eq(passwordResetRequests.status, "pending")),
     db.selectDistinct({ id: onboardingTasks.employeeId }).from(onboardingTasks).where(isNull(onboardingTasks.completedAt)),
     db.select({ n: count() }).from(employees).where(and(eq(employees.employmentStatus, "probation"), lte(employees.joiningDate, addDays(today, -90)))),
@@ -299,7 +301,7 @@ export async function hrActionItems() {
   return [
     { key: "leave", label: "Leave requests awaiting approval", count: leave?.n ?? 0, href: "/crm/leave?tab=approvals" },
     { key: "wfh", label: "Work-from-home requests awaiting approval", count: wfh?.n ?? 0, href: "/crm/wfh?tab=approvals" },
-    { key: "corrections", label: "Attendance corrections to review", count: corr?.n ?? 0, href: "/crm/attendance?tab=corrections" },
+    { key: "corrections", label: "Attendance corrections to review", count: (corr?.n ?? 0) + (breakCorr?.n ?? 0), href: "/crm/attendance?tab=corrections" },
     { key: "resets", label: "Password reset requests", count: resets?.n ?? 0, href: "/crm/settings/users?tab=requests" },
     { key: "onboarding", label: "New joiners with onboarding in progress", count: onboarding.length, href: "/crm/recruitment?tab=onboarding" },
     { key: "probation", label: "Employees past 90 days still on probation", count: probation?.n ?? 0, href: "/crm/employees?status=probation" },
@@ -309,7 +311,7 @@ export async function hrActionItems() {
 /** Pending approvals for a manager's team (their reporting tree). */
 export async function teamPendingApprovals(teamIds: string[]) {
   if (!teamIds.length) return { leave: [], wfh: [], corrections: 0 };
-  const [leave, wfh, [corr]] = await Promise.all([
+  const [leave, wfh, [corr], [breakCorr]] = await Promise.all([
     db
       .select({ id: leaveRequests.id, employeeId: leaveRequests.employeeId, firstName: employees.firstName, lastName: employees.lastName, photoFileId: employees.photoFileId, type: leaveTypes.name, startDate: leaveRequests.startDate, endDate: leaveRequests.endDate, days: leaveRequests.days })
       .from(leaveRequests)
@@ -326,8 +328,9 @@ export async function teamPendingApprovals(teamIds: string[]) {
       .orderBy(asc(wfhRequests.startDate))
       .limit(6),
     db.select({ n: count() }).from(attendanceCorrections).where(and(eq(attendanceCorrections.status, "pending"), inArray(attendanceCorrections.employeeId, teamIds))),
+    db.select({ n: count() }).from(attendanceBreakCorrections).where(and(eq(attendanceBreakCorrections.status, "pending"), inArray(attendanceBreakCorrections.employeeId, teamIds))),
   ]);
-  return { leave, wfh, corrections: corr?.n ?? 0 };
+  return { leave, wfh, corrections: (corr?.n ?? 0) + (breakCorr?.n ?? 0) };
 }
 
 export async function teamOverview(viewer: Viewer) {

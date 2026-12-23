@@ -18,6 +18,7 @@
     "db:seed": "tsx --conditions=react-server scripts/crm/seed.ts",
     "crm:create-admin": "tsx --conditions=react-server scripts/crm/create-admin.ts",
     "crm:preflight": "tsx scripts/crm/preflight.ts",
+    "crm:test-break-corrections": "tsx --conditions=react-server scripts/crm/test-break-corrections.ts",
     "crm:test-email": "tsx --conditions=react-server scripts/crm/test-email-management.ts",
     "crm:test-birthdays": "tsx --conditions=react-server scripts/crm/test-breaks-birthdays.ts",
     "crm:migration-status": "tsx scripts/crm/migration-status.ts"
