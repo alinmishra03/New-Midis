@@ -6,6 +6,7 @@ import {
   Briefcase,
   Cake,
   Calendar,
+  PartyPopper,
   CalendarOff,
   ChartColumn,
   ChevronDown,
@@ -55,6 +56,7 @@ const ICONS: Record<NavKey, typeof Users> = {
   recruitment: Briefcase,
   documents: FileText,
   calendar: Calendar,
+  holidays: PartyPopper,
   announcements: Megaphone,
   reports: ChartColumn,
   settings: Settings,
@@ -84,7 +86,7 @@ const SECTIONS: { label: string | null; keys: NavKey[] }[] = [
   { label: "People", keys: ["employees", "birthdays", "attendance", "leave", "wfh"] },
   { label: "Work", keys: ["tasks"] },
   { label: "HR & Finance", keys: ["payroll", "performance", "recruitment"] },
-  { label: "Company", keys: ["documents", "calendar", "announcements"] },
+  { label: "Company", keys: ["documents", "calendar", "holidays", "announcements"] },
   { label: "Insights & Admin", keys: ["reports", "settings"] },
 ];
 

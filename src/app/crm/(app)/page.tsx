@@ -214,7 +214,7 @@ export default async function DashboardPage() {
               <EmptyState icon={<CalendarOff />} title="No pending requests" />
             )}
           </ListCard>
-          <ListCard title="Upcoming holidays" action={<ViewAll href="/crm/calendar" />}>
+          <ListCard title="Upcoming holidays" action={<ViewAll href="/crm/holidays" />}>
             <HolidayList holidays={personal.holidays} />
           </ListCard>
           <ListCard title="My recent activity">

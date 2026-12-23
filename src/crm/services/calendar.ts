@@ -106,7 +106,7 @@ export async function meetingsFor(viewer: Viewer, from: Date, to: Date) {
 
 export async function addHoliday(viewer: Viewer, input: { date: ISODate; name: string; type: "public" | "optional"; description: string | null }) {
   if (!can(viewer, "calendar.manage")) throw new ForbiddenError();
-  const [row] = await db.insert(holidays).values(input).onConflictDoNothing().returning();
+  const [row] = await db.insert(holidays).values({ ...input, classification: input.type === "public" ? "mandatory_company" : "optional_company" }).onConflictDoNothing().returning();
   if (!row) throw new AppError("That holiday already exists on that date.");
   await audit({ actorUserId: viewer.userId, action: "holiday.add", entityType: "holiday", entityId: row.id, summary: `Added holiday ${input.name} on ${input.date}` });
 }
