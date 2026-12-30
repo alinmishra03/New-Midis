@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronLeft, ChevronRight, DatabaseZap, ExternalLink, Eye, Pencil, Search, Upload, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { decideEntryAction, importDesignAction, mapClientAction, mapDesignerAction, previewDesignAction, removeDesignAction } from "@/app/crm/(app)/settings/integrations/designer-actions";
 import type { DesignSheet } from "@/crm/db/schema";
 import type { Plan, PlanClient, PlanEntry, PlanPerson } from "@/crm/integrations/design-sheet/plan";
@@ -37,14 +37,19 @@ async function sendWorkbook(_prev: ActionState, fd: FormData): Promise<ActionSta
   }
 }
 
+const never = () => () => {};
+
 export function WorkbookUploadForm({ hasFile }: { hasFile: boolean }) {
+  // False in the server's HTML. Until the page's scripts run, a click would submit the form natively: the page reloads with ?file=… and the file is lost.
+  const ready = useSyncExternalStore(never, () => true, () => false);
   return (
     <ActionForm action={sendWorkbook} resetOnSuccess className="flex flex-wrap items-end gap-2">
       <label className="min-w-0 flex-1 basis-56 text-ui font-medium">
         <span className="mb-1.5 block">{hasFile ? "Replace the workbook" : "Designer workbook (.xlsx)"}</span>
         <input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required className={inputClass} />
       </label>
-      <SubmitButton size="sm" variant={hasFile ? "secondary" : "primary"} pendingLabel="Reading…">
+      {/* `disabled` is passed only when true: any other value would override the button's own busy state. */}
+      <SubmitButton size="sm" variant={hasFile ? "secondary" : "primary"} pendingLabel="Reading…" {...(ready ? {} : { disabled: true })}>
         <Upload /> {hasFile ? "Replace" : "Upload"}
       </SubmitButton>
     </ActionForm>
@@ -57,7 +62,7 @@ export function WorkbookActions({ hasFile, preview }: { hasFile: boolean; previe
   return (
     <div className="flex flex-wrap items-center gap-2">
       <ActionForm action={previewDesignAction}>
-        <SubmitButton variant="secondary" size="sm" disabled={!hasFile} pendingLabel="Previewing…">
+        <SubmitButton variant="secondary" size="sm" pendingLabel="Previewing…" {...(hasFile ? {} : { disabled: true })}>
           <Eye /> {preview ? "Preview again" : "Preview import"}
         </SubmitButton>
       </ActionForm>
@@ -82,8 +87,11 @@ export function WorkbookActions({ hasFile, preview }: { hasFile: boolean; previe
 
 export function WorkbookTables({ sheets }: { sheets: DesignSheet[] }) {
   const [active, setActive] = useState(0);
+  const [query, setQuery] = useState("");
   const sheet = sheets[Math.min(active, sheets.length - 1)]!;
   const columns = Array.from({ length: sheet.cols }, (_, i) => i + 1);
+  const q = query.trim().toLowerCase();
+  const rows = q ? sheet.rows.filter((r) => String(r.n) === q || Object.values(r.c).some((c) => c.v.toLowerCase().includes(q))) : sheet.rows;
   return (
     <div className="space-y-3">
       <div role="tablist" aria-label="Sheets" className="flex flex-wrap gap-1.5">
@@ -93,6 +101,11 @@ export function WorkbookTables({ sheets }: { sheets: DesignSheet[] }) {
           </button>
         ))}
       </div>
+      <label className="relative block sm:max-w-xs">
+        <span className="sr-only">Search the {sheet.name} sheet</span>
+        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-c-subtle" />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search cells or row number" className={cn(inputClass, "pl-9")} />
+      </label>
       <div className="c-scroll-x max-h-[28rem] overflow-auto rounded-lg border border-c-border" tabIndex={0} role="region" aria-label={`${sheet.name} sheet`}>
         <table className="border-collapse text-left text-xs">
           <thead className="sticky top-0 z-10 bg-c-surface-2 text-c-subtle">
@@ -104,7 +117,7 @@ export function WorkbookTables({ sheets }: { sheets: DesignSheet[] }) {
             </tr>
           </thead>
           <tbody>
-            {sheet.rows.map((r) => (
+            {rows.map((r) => (
               <tr key={r.n} className="odd:bg-c-fg/[0.015]">
                 <td className="border-b border-c-divider px-2 py-1.5 text-c-subtle tabular">{r.n}</td>
                 {columns.map((c) => {
@@ -117,6 +130,7 @@ export function WorkbookTables({ sheets }: { sheets: DesignSheet[] }) {
                 })}
               </tr>
             ))}
+            {!rows.length && <tr><td colSpan={columns.length + 1} className="px-4 py-6 text-center text-ui text-c-muted">No rows match.</td></tr>}
           </tbody>
         </table>
       </div>
