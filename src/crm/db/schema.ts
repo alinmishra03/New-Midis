@@ -1342,6 +1342,102 @@ export const sheetSyncAliases = pgTable(
 );
 
 /* ========================================================================== */
+/* Designer workbook → CRM: one-way XLSX import (Settings → Integrations)     */
+/* Separate from the Development sheet tables above; nothing is shared.       */
+/* ========================================================================== */
+
+/** One worksheet as read by the server: sparse cells keyed by 1-based column number. */
+export type DesignCell = { /** Visible text. */ v: string; /** Embedded hyperlink (http/https only). */ l?: string; /** ISO date, when the cell is a date. */ d?: string };
+export type DesignSheet = { name: string; cols: number; rows: { n: number; c: Record<string, DesignCell> }[] };
+
+/** Every designer workbook uploaded. At most one is current; replaced and removed ones stay for history and download. */
+export const designSheetUploads = pgTable(
+  "design_sheet_uploads",
+  {
+    id: id(),
+    /** "current" | "replaced" | "removed" */
+    state: text("state").notNull().default("current"),
+    fileName: text("file_name").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    /** SHA-256 of the uploaded bytes. */
+    sha256: text("sha256").notNull(),
+    sheets: jsonb("sheets").$type<DesignSheet[]>().notNull(),
+    /** The original bytes in private storage: crm/design-imports/<timestamp>-<sha256>.xlsx */
+    blobKey: text("blob_key").notNull(),
+    uploadedById: uuid("uploaded_by_id").references(() => users.id, { onDelete: "set null" }),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("design_sheet_uploads_current_uq").on(t.state).where(sql`${t.state} = 'current'`)],
+);
+
+/** One row per preview or import. The plan is kept only for the latest preview; imports keep their counts. */
+export const designSheetRuns = pgTable(
+  "design_sheet_runs",
+  {
+    id: id(),
+    /** "preview" | "import" */
+    mode: text("mode").notNull(),
+    /** "succeeded" | "failed" */
+    status: text("status").notNull(),
+    uploadId: uuid("upload_id").references(() => designSheetUploads.id, { onDelete: "set null" }),
+    fileName: text("file_name").notNull(),
+    /** Fingerprint of everything the preview proposed: an import must recompute exactly the same plan. */
+    planHash: text("plan_hash"),
+    plan: jsonb("plan").$type<unknown>(),
+    counts: jsonb("counts").$type<Record<string, number>>(),
+    error: text("error"),
+    actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("design_sheet_runs_created_idx").on(t.createdAt)],
+);
+
+export type DesignDecision = { action: "task" | "update" | "ignore" | "use_sheet"; title?: string; target?: string; date?: string; employeeId?: string; /** The decision holds only while the entry's content is this. */ contentHash: string };
+
+/** One row per workbook entry that was imported or decided on, found by a stable source reference (sheet, client, date), not by its cell address. */
+export const designSheetRecords = pgTable(
+  "design_sheet_records",
+  {
+    id: id(),
+    sourceRef: text("source_ref").notNull(),
+    contentHash: text("content_hash").notNull(),
+    /** Last-seen values, for showing what changed and recognising moved entries. */
+    source: jsonb("source").$type<{ sheet: string; cell: string; client: string; clientKey: string; date: string | null; work: string; links: string[]; designers: string[] }>().notNull(),
+    decision: jsonb("decision").$type<DesignDecision>(),
+    taskKey: text("task_key"),
+    taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    commentId: uuid("comment_id").references(() => taskComments.id, { onDelete: "set null" }),
+    /** The comment text last written by the import: if the CRM's differs, someone edited it. */
+    appliedBody: text("applied_body"),
+    importedAt: ts("imported_at"),
+    decidedById: uuid("decided_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("design_sheet_records_ref_uq").on(t.sourceRef), index("design_sheet_records_task_idx").on(t.taskKey)],
+);
+
+/** How a workbook designer name maps to an employee, or a client heading to a project. */
+export const designSheetAliases = pgTable(
+  "design_sheet_aliases",
+  {
+    id: id(),
+    /** "person" | "client" */
+    kind: text("kind").notNull(),
+    alias: text("alias").notNull(),
+    /** "link" | "create" (clients only) | "ignore" */
+    mode: text("mode").notNull(),
+    employeeId: uuid("employee_id").references(() => employees.id, { onDelete: "set null" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+    /** Name for the project to create. */
+    projectName: text("project_name"),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("design_sheet_aliases_uq").on(t.kind, t.alias)],
+);
+
+/* ========================================================================== */
 /* Email activity (Settings → Email management) and admin notifications       */
 /* ========================================================================== */
 
