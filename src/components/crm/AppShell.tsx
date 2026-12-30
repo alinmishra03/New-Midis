@@ -3,6 +3,7 @@
 import {
   Bell,
   Check,
+  ClipboardList,
   Briefcase,
   Cake,
   Calendar,
@@ -50,6 +51,7 @@ const ICONS: Record<NavKey, typeof Users> = {
   attendance: Clock,
   leave: CalendarOff,
   wfh: House,
+  "my-work": ClipboardList,
   tasks: ListChecks,
   payroll: Wallet,
   performance: TrendingUp,
@@ -84,7 +86,7 @@ function isActive(pathname: string, href: string) {
 const SECTIONS: { label: string | null; keys: NavKey[] }[] = [
   { label: null, keys: ["dashboard"] },
   { label: "People", keys: ["employees", "birthdays", "attendance", "leave", "wfh"] },
-  { label: "Work", keys: ["tasks"] },
+  { label: "Work", keys: ["my-work", "tasks"] },
   { label: "HR & Finance", keys: ["payroll", "performance", "recruitment"] },
   { label: "Company", keys: ["documents", "calendar", "holidays", "announcements"] },
   { label: "Insights & Admin", keys: ["reports", "settings"] },

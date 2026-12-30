@@ -370,7 +370,7 @@ async function syncData(data: SheetData, runId: string, mode: SyncMode, actorUse
   planProjectRows(cr, "client_reviewed", TABS.clientReviewed, new Set(aw.map((r) => nameKey(r.values["Project Name"]!)).filter(Boolean)));
 
   /* ---------- daily rows → tasks + dated updates ---------- */
-  type DailyPlan = { r: Row; fp: string; rec?: RecordRow; date: string; start: string | null; end: string | null; projectRef?: ProjectRef; normalisedKey?: string; employeeId?: string; groupKey?: string; review?: Review };
+  type DailyPlan = { r: Row; fp: string; rec?: RecordRow; date: string; start: string | null; end: string | null; projectRef?: ProjectRef; normalisedKey?: string; employeeId?: string; /** Everyone named on the row, the main assignee first. */ employeeIds?: string[]; groupKey?: string; review?: Review };
   const SUFFIX = /\b(website|web site|live site|site|frontend|front end|backend|back end)\b/gi;
   const suffixFree = (name: string) => nameKey(name.replace(/[_-]+/g, " ").replace(SUFFIX, " "));
   const suffixFreeKey = (key: string) => key.replace(/(website|site|frontend|backend)$/, "");
@@ -437,11 +437,18 @@ async function syncData(data: SheetData, runId: string, mode: SyncMode, actorUse
       const chosen = rec?.decisionData?.employeeId;
       if (chosen && devEmps.some((e) => e.id === chosen)) p.employeeId = chosen;
       else if (people.length === 0) p.review = { reason: "no_developer", detail: "Neither Frontend nor Backend Developer is filled in." };
-      else if (people.length > 1) p.review = { reason: "multiple_developers", detail: `${people.join(", ")} are both named. Choose who the task belongs to.` };
       else {
-        const who = person(people[0]!);
-        if ("employeeId" in who) p.employeeId = who.employeeId;
-        else p.review = "review" in who ? who.review : { reason: "unknown_person", detail: `“${people[0]}” is set to be ignored.` };
+        // Several developers share the task: the first named is its assignee, and all of them see and update
+        // it (services/workbook-people.ts). A name that can't be matched holds the row; an ignored one is left out.
+        const found = people.map(person);
+        const unmatched = found.find((who) => "review" in who);
+        const ids = [...new Set(found.flatMap((who) => ("employeeId" in who ? [who.employeeId] : [])))];
+        if (unmatched) p.review = unmatched.review;
+        else if (!ids.length) p.review = { reason: "unknown_person", detail: `${people.map((n) => `“${n}”`).join(", ")} ${people.length === 1 ? "is" : "are"} set to be ignored.` };
+        else {
+          p.employeeId = ids[0];
+          p.employeeIds = ids;
+        }
       }
     }
     // Content and dates
@@ -452,7 +459,7 @@ async function syncData(data: SheetData, runId: string, mode: SyncMode, actorUse
       if (rec?.decision === "attach") p.groupKey = `task:${rec.decisionData?.taskId}`;
       else if (rec?.decision === "separate") p.groupKey = `row:${fp}`;
       // Stable across runs: the sheet's project name (or the project a Super Admin chose), developer and start date.
-      else p.groupKey = `${chosenProject ? `pid:${chosenProject}` : `pk:${p.normalisedKey ?? pk}`}|${p.employeeId}|${p.start}`;
+      else p.groupKey = `${chosenProject ? `pid:${chosenProject}` : `pk:${p.normalisedKey ?? pk}`}|${[...(p.employeeIds ?? [p.employeeId])].sort().join("+")}|${p.start}`;
       // A row already imported stays with its task even if its start date or name is edited later.
       if (rec?.commentId && rec.groupKey) p.groupKey = rec.groupKey;
     }
@@ -612,8 +619,9 @@ async function syncData(data: SheetData, runId: string, mode: SyncMode, actorUse
     if (importing) ops.push(async (tx) => {
       const projectId = projectIdNow();
       if (!projectId) return;
-      const added = await tx.insert(projectMembers).values({ projectId, employeeId }).onConflictDoNothing().returning({ e: projectMembers.employeeId });
-      if (added.length) counts.membersAdded!++;
+      const named = [...new Set([employeeId, ...g.flatMap((p) => p.employeeIds ?? [])])];
+      const added = await tx.insert(projectMembers).values(named.map((id) => ({ projectId, employeeId: id }))).onConflictDoNothing().returning({ e: projectMembers.employeeId });
+      counts.membersAdded! += added.length;
     });
     // One dated comment per row; never edited afterwards.
     for (const [i, p] of g.entries()) {

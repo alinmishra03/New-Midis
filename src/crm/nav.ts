@@ -15,6 +15,7 @@ export type NavKey =
   | "attendance"
   | "leave"
   | "wfh"
+  | "my-work"
   | "tasks"
   | "payroll"
   | "performance"
@@ -26,14 +27,16 @@ export type NavKey =
   | "reports"
   | "settings";
 
+/** `myWork`: only designers and developers see the module (services/my-work.ts); checked again on the server. */
 /** `roles`: only these system roles see the module (crm/auth/feature-roles.ts); checked again on the server. */
-export const NAV: { key: NavKey; label: string; href: string; requires?: Permission[]; roles?: readonly RoleKey[] }[] = [
+export const NAV: { key: NavKey; label: string; href: string; requires?: Permission[]; roles?: readonly RoleKey[]; myWork?: true }[] = [
   { key: "dashboard", label: "Dashboard", href: "/crm" },
   { key: "employees", label: "Employees", href: "/crm/employees" },
   { key: "birthdays", label: "Birthdays", href: "/crm/birthdays", roles: BIRTHDAY_MANAGER_ROLES },
   { key: "attendance", label: "Attendance", href: "/crm/attendance" },
   { key: "leave", label: "Leave Management", href: "/crm/leave" },
   { key: "wfh", label: "Work From Home", href: "/crm/wfh" },
+  { key: "my-work", label: "My Work", href: "/crm/my-work", myWork: true },
   { key: "tasks", label: "Tasks & Projects", href: "/crm/tasks" },
   { key: "payroll", label: "Payroll", href: "/crm/payroll" },
   { key: "performance", label: "Performance", href: "/crm/performance" },
@@ -51,6 +54,6 @@ export const NAV: { key: NavKey; label: string; href: string; requires?: Permiss
   },
 ];
 
-export function visibleNav(permissions: ReadonlySet<Permission>, roleKey?: string) {
-  return NAV.filter((n) => (!n.requires || n.requires.some((p) => permissions.has(p))) && (!n.roles || roleAllows(n.roles, roleKey))).map(({ key, label, href }) => ({ key, label, href }));
+export function visibleNav(permissions: ReadonlySet<Permission>, roleKey?: string, myWork = false) {
+  return NAV.filter((n) => (!n.requires || n.requires.some((p) => permissions.has(p))) && (!n.roles || roleAllows(n.roles, roleKey)) && (!n.myWork || myWork)).map(({ key, label, href }) => ({ key, label, href }));
 }
