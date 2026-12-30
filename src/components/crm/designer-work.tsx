@@ -1,0 +1,345 @@
+"use client";
+
+import { Check, ChevronLeft, ChevronRight, DatabaseZap, ExternalLink, Eye, Pencil, Search, Upload, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { decideEntryAction, importDesignAction, mapClientAction, mapDesignerAction, previewDesignAction, removeDesignAction } from "@/app/crm/(app)/settings/integrations/designer-actions";
+import type { DesignSheet } from "@/crm/db/schema";
+import type { Plan, PlanClient, PlanEntry, PlanPerson } from "@/crm/integrations/design-sheet/plan";
+import { cn } from "@/lib/utils";
+import { ActionForm, ConfirmAction, SubmitButton, inputClass, type ActionState } from "./forms";
+import { Badge, buttonClass, type Tone } from "./ui";
+
+type Option = { value: string; label: string };
+export type EntryRow = Omit<PlanEntry, "contentHash" | "body" | "workType" | "employeeIds">;
+
+const STATUS: Record<PlanEntry["status"], { label: string; done: string; tone: Tone }> = {
+  new: { label: "New", done: "Imported", tone: "success" },
+  changed: { label: "Changed", done: "Updated", tone: "info" },
+  unresolved: { label: "To resolve", done: "Not imported", tone: "warning" },
+  duplicate: { label: "Duplicate", done: "Duplicate", tone: "neutral" },
+  unchanged: { label: "Unchanged", done: "Unchanged", tone: "neutral" },
+  ignored: { label: "Ignored", done: "Ignored", tone: "neutral" },
+};
+const ORDER = ["unresolved", "new", "changed", "duplicate", "unchanged", "ignored"] as const;
+
+const showDate = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) : "No date");
+const columnLetter = (n: number): string => (n <= 0 ? "" : columnLetter(Math.floor((n - 1) / 26)) + String.fromCharCode(65 + ((n - 1) % 26)));
+
+/* ------------------------------------------------------------------ file */
+
+async function sendWorkbook(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    const res = await fetch("/crm/api/design-sheet", { method: "POST", body: fd });
+    const r = (await res.json()) as { ok: boolean; message: string };
+    return { ok: r.ok, message: r.message, at: Date.now() };
+  } catch {
+    return { ok: false, message: "The upload didn't finish. Try again.", at: Date.now() };
+  }
+}
+
+export function WorkbookUploadForm({ hasFile }: { hasFile: boolean }) {
+  return (
+    <ActionForm action={sendWorkbook} resetOnSuccess className="flex flex-wrap items-end gap-2">
+      <label className="min-w-0 flex-1 basis-56 text-ui font-medium">
+        <span className="mb-1.5 block">{hasFile ? "Replace the workbook" : "Designer workbook (.xlsx)"}</span>
+        <input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required className={inputClass} />
+      </label>
+      <SubmitButton size="sm" variant={hasFile ? "secondary" : "primary"} pendingLabel="Reading…">
+        <Upload /> {hasFile ? "Replace" : "Upload"}
+      </SubmitButton>
+    </ActionForm>
+  );
+}
+
+export function WorkbookActions({ hasFile, preview }: { hasFile: boolean; preview: { runId: string; counts: Record<string, number> } | null }) {
+  const c = preview?.counts;
+  const importable = !!c && c.new! + c.changed! > 0;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <ActionForm action={previewDesignAction}>
+        <SubmitButton variant="secondary" size="sm" disabled={!hasFile} pendingLabel="Previewing…">
+          <Eye /> {preview ? "Preview again" : "Preview import"}
+        </SubmitButton>
+      </ActionForm>
+      {importable && (
+        <ConfirmAction
+          action={importDesignAction}
+          fields={{ previewRunId: preview!.runId }}
+          label="Import previewed changes"
+          icon={<DatabaseZap />}
+          variant="primary"
+          title="Import this preview?"
+          description={`Creates ${c.projectsToCreate} projects and ${c.tasksToCreate} tasks, adds ${c.new} dated updates and changes ${c.changed}. ${c.unresolved} unresolved entries are left out and can be imported later. No notifications are sent.`}
+          confirmLabel="Import"
+        />
+      )}
+      {hasFile && <ConfirmAction action={removeDesignAction} fields={{}} label="Remove workbook" icon={<X />} variant="ghost" confirmVariant="danger" title="Remove the workbook?" description="The preview is discarded. Nothing already imported into Tasks & Projects changes, and the original stays downloadable below." confirmLabel="Remove" />}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ workbook as uploaded */
+
+export function WorkbookTables({ sheets }: { sheets: DesignSheet[] }) {
+  const [active, setActive] = useState(0);
+  const sheet = sheets[Math.min(active, sheets.length - 1)]!;
+  const columns = Array.from({ length: sheet.cols }, (_, i) => i + 1);
+  return (
+    <div className="space-y-3">
+      <div role="tablist" aria-label="Sheets" className="flex flex-wrap gap-1.5">
+        {sheets.map((s, i) => (
+          <button key={s.name} type="button" role="tab" aria-selected={i === active} onClick={() => setActive(i)} className={buttonClass(i === active ? "primary" : "secondary", "sm")}>
+            {s.name} <span className="tabular opacity-70">{s.rows.length}</span>
+          </button>
+        ))}
+      </div>
+      <div className="c-scroll-x max-h-[28rem] overflow-auto rounded-lg border border-c-border" tabIndex={0} role="region" aria-label={`${sheet.name} sheet`}>
+        <table className="border-collapse text-left text-xs">
+          <thead className="sticky top-0 z-10 bg-c-surface-2 text-c-subtle">
+            <tr>
+              <th className="border-b border-c-border px-2 py-1.5 font-medium">#</th>
+              {columns.map((c) => (
+                <th key={c} className="border-b border-l border-c-border px-2 py-1.5 font-medium">{columnLetter(c)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sheet.rows.map((r) => (
+              <tr key={r.n} className="odd:bg-c-fg/[0.015]">
+                <td className="border-b border-c-divider px-2 py-1.5 text-c-subtle tabular">{r.n}</td>
+                {columns.map((c) => {
+                  const cell = r.c[c];
+                  return (
+                    <td key={c} className="max-w-64 min-w-20 border-b border-l border-c-divider px-2 py-1.5 align-top break-words whitespace-pre-wrap">
+                      {cell?.l ? <WebLink href={cell.l}>{cell.v || "(link)"}</WebLink> : cell?.v}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function WebLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" title={href} className="text-c-accent-text hover:underline">
+      {children} <ExternalLink aria-hidden className="inline size-3 align-[-1px]" />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
+
+/* ------------------------------------------------------------------ mapping */
+
+export function PeopleMapping({ people, employees, editable }: { people: PlanPerson[]; employees: Option[]; editable: boolean }) {
+  return (
+    <ul className="divide-y divide-c-divider">
+      {people.map((p) => (
+        <li key={p.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 text-ui">
+          <span className="w-40 font-medium">
+            {p.name} <span className="font-normal text-c-subtle tabular">· {p.entries} entries</span>
+          </span>
+          <span className="min-w-48 flex-1">
+            {p.state === "link" ? <>→ {p.employeeName} {!p.decided && <span className="text-c-subtle">(matched by name)</span>}</> : p.state === "ignore" ? <span className="text-c-muted">Left out of the import</span> : <span className="text-c-danger">{p.reason}</span>}
+          </span>
+          {editable && (
+            <ActionForm key={`${p.state}-${p.employeeId}-${p.decided}`} action={mapDesignerAction} className="flex items-center gap-2">
+              <input type="hidden" name="key" value={p.key} />
+              <select name="target" aria-label={`Employee for ${p.name}`} defaultValue={p.state === "ignore" ? "ignore" : p.employeeId ?? ""} className={cn(inputClass, "w-56 pr-8")}>
+                <option value="">Choose…</option>
+                <option value="auto">Match by name</option>
+                <option value="ignore">Leave this name out</option>
+                {employees.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              <SubmitButton size="sm" variant="secondary">Save</SubmitButton>
+            </ActionForm>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ClientMapping({ clients, projects, editable }: { clients: PlanClient[]; projects: Option[]; editable: boolean }) {
+  return (
+    <ul className="max-h-[28rem] divide-y divide-c-divider overflow-auto pr-2">
+      {clients.map((c) => (
+        <li key={c.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 text-ui">
+          <span className="w-52">
+            <span className="font-medium">{c.name}</span>
+            <span className="block text-xs text-c-subtle">{c.sheets.join(", ")} · {c.entries} entries</span>
+          </span>
+          <span className="min-w-52 flex-1">
+            {c.state === "create" ? <>New project <strong className="font-medium">{c.projectName}</strong></> : c.state === "link" ? <>→ {c.projectName}</> : c.state === "ignore" ? <span className="text-c-muted">Not imported</span> : <span className="text-c-danger">Choose a project</span>}
+            {c.state !== "link" && c.similar.length > 0 && <span className="block text-xs text-c-muted">Already in the CRM: {c.similar.join(", ")}</span>}
+          </span>
+          {editable && <ClientForm key={`${c.state}-${c.projectId}-${c.projectName}`} client={c} projects={projects} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ClientForm({ client: c, projects }: { client: PlanClient; projects: Option[] }) {
+  const [target, setTarget] = useState(c.state === "unresolved" ? "" : c.state === "link" ? c.projectId! : c.state);
+  return (
+    <ActionForm action={mapClientAction} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="key" value={c.key} />
+      <select name="target" aria-label={`Project for ${c.name}`} value={target} onChange={(e) => setTarget(e.target.value)} className={cn(inputClass, "w-56 pr-8")}>
+        <option value="">Choose…</option>
+        <option value="create">Create a new project</option>
+        <option value="ignore">Don&apos;t import this client</option>
+        {projects.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      {target === "create" && <input name="projectName" aria-label={`New project name for ${c.name}`} defaultValue={c.state === "link" ? `${c.name} – Design` : c.projectName} maxLength={200} className={cn(inputClass, "w-52")} />}
+      <SubmitButton size="sm" variant="secondary">Save</SubmitButton>
+    </ActionForm>
+  );
+}
+
+/* ------------------------------------------------------------------ entries */
+
+const PAGE = 50;
+
+export function EntriesTable({ entries, tasks, crmTasks, employees, mode }: { entries: EntryRow[]; tasks: Plan["tasks"]; crmTasks: Option[]; employees: Option[]; mode: "preview" | "import" }) {
+  const counts = useMemo(() => Object.fromEntries(ORDER.map((s) => [s, entries.filter((e) => e.status === s).length])), [entries]);
+  const [status, setStatus] = useState<string>(counts.unresolved && mode === "preview" ? "unresolved" : "all");
+  const [sheet, setSheet] = useState("all");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const [open, setOpen] = useState<string | null>(null);
+  const sheets = [...new Set(entries.map((e) => e.sheet))];
+  const q = query.trim().toLowerCase();
+  const shown = entries.filter((e) => (status === "all" || e.status === status) && (sheet === "all" || e.sheet === sheet) && (!q || `${e.client} ${e.work} ${e.designers.join(" ")} ${e.cell} ${e.taskTitle ?? ""}`.toLowerCase().includes(q)));
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE));
+  const current = Math.min(page, pages - 1);
+  const reset = () => setPage(0);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(["all", ...ORDER] as const).map((s) => (
+          <button key={s} type="button" aria-pressed={status === s} onClick={() => { setStatus(s); reset(); }} className={buttonClass(status === s ? "primary" : "secondary", "sm")}>
+            {s === "all" ? "All" : mode === "import" ? STATUS[s].done : STATUS[s].label} <span className="tabular opacity-70">{s === "all" ? entries.length : counts[s]}</span>
+          </button>
+        ))}
+        <select aria-label="Sheet" value={sheet} onChange={(e) => { setSheet(e.target.value); reset(); }} className={cn(inputClass, "w-40 pr-8")}>
+          <option value="all">All sheets</option>
+          {sheets.map((s) => <option key={s}>{s}</option>)}
+        </select>
+        <label className="relative min-w-52 flex-1 sm:max-w-xs">
+          <span className="sr-only">Search entries</span>
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-c-subtle" />
+          <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); reset(); }} placeholder="Client, work, designer or cell" className={cn(inputClass, "pl-9")} />
+        </label>
+      </div>
+
+      <ul className="divide-y divide-c-divider rounded-lg border border-c-border">
+        {shown.slice(current * PAGE, (current + 1) * PAGE).map((e) => {
+          const st = STATUS[e.status];
+          const canDecide = mode === "preview" && (e.status !== "unchanged") && !(e.status === "changed" && !e.decision);
+          return (
+            <li key={e.ref} className="space-y-1.5 px-4 py-3 text-ui">
+              <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
+                <span className="w-24 shrink-0"><Badge tone={st.tone}>{mode === "import" ? st.done : st.label}</Badge></span>
+                <span className="w-40 shrink-0">
+                  <span className="block font-medium">{e.client}</span>
+                  <span className="block text-xs text-c-subtle">{e.sheet} · {e.cell}</span>
+                </span>
+                <span className="w-28 shrink-0 tabular">{showDate(e.finalDate)}</span>
+                <span className="min-w-52 flex-1">
+                  <span className="block break-words">{e.work || <span className="text-c-subtle">No work details</span>}</span>
+                  <span className="block text-xs text-c-muted">
+                    {e.employeeNames.join(", ") || e.designers.join(", ") || "No designer"}
+                    {e.links.map((l, i) => <span key={l}> · <WebLink href={l}>{e.links.length > 1 ? `Link ${i + 1}` : "Link"}</WebLink></span>)}
+                  </span>
+                </span>
+                <span className="min-w-48 flex-1 text-xs text-c-muted">
+                  {e.taskTitle && e.status !== "duplicate" && e.status !== "ignored" && (
+                    <>{e.status === "unchanged" ? "In task" : e.status === "changed" ? (mode === "import" ? "Updated its entry in" : "Updates its entry in") : mode === "import" && e.status === "new" ? (e.createsTask ? "Created task" : "Added to") : e.createsTask ? "Creates task" : "Adds an update to"} <strong className="font-medium text-c-fg">{e.taskTitle}</strong></>
+                  )}
+                  {e.decision && <span className="mt-0.5 flex items-center gap-1"><Check aria-hidden className="size-3" /> Your decision</span>}
+                </span>
+                {canDecide && (
+                  <button type="button" aria-expanded={open === e.ref} onClick={() => setOpen(open === e.ref ? null : e.ref)} className={buttonClass(e.status === "unresolved" ? "secondary" : "ghost", "sm")}>
+                    <Pencil /> {e.status === "unresolved" ? "Resolve" : "Change"}
+                  </button>
+                )}
+              </div>
+              {e.issues.map((i) => <p key={i.code + i.text} className="text-xs text-c-danger">{i.text}</p>)}
+              {e.before && <p className="text-xs text-c-muted">Was: {showDate(e.before.date)} · {e.before.designers.join(", ") || "no designer"} · {e.before.work || "no details"}{e.before.links.join() !== e.links.join() ? " · link changed" : ""}</p>}
+              {e.notes.length > 0 && <p className="text-xs text-c-subtle">{e.notes.join(" ")}</p>}
+              {open === e.ref && canDecide && <EntryForm entry={e} tasks={tasks.filter((t) => t.clientKey === e.clientKey)} crmTasks={crmTasks} employees={employees} onSaved={() => setOpen(null)} />}
+            </li>
+          );
+        })}
+        {!shown.length && <li className="px-4 py-6 text-center text-ui text-c-muted">No entries match.</li>}
+      </ul>
+      {pages > 1 && (
+        <div className="flex items-center justify-end gap-2 text-ui text-c-muted">
+          <span className="tabular">Page {current + 1} of {pages}</span>
+          <button type="button" disabled={!current} onClick={() => setPage(current - 1)} className={buttonClass("secondary", "sm")}><ChevronLeft /> Previous</button>
+          <button type="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className={buttonClass("secondary", "sm")}>Next <ChevronRight /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EntryForm({ entry: e, tasks, crmTasks, employees, onSaved }: { entry: EntryRow; tasks: Plan["tasks"]; crmTasks: Option[]; employees: Option[]; onSaved: () => void }) {
+  const imported = !!e.before;
+  const [action, setAction] = useState(imported ? "keep_crm" : e.decision && e.decision !== "use_sheet" ? e.decision : "update");
+  const actions: [string, string][] = imported
+    ? [["keep_crm", "Keep the CRM's version"], ["use_sheet", "Use the workbook's version"]]
+    : [["update", "Add a dated update to a task"], ["task", "Create a task"], ["ignore", "Don't import"], ...(e.decision ? [["auto", "Clear my decision"] as [string, string]] : [])];
+  const details = action === "update" || action === "task" || action === "use_sheet";
+  // Unresolved names and clients are settled in the mapping lists, for all their entries at once.
+  const mapping = e.issues.some((i) => ["unknown_designer", "ambiguous_designer", "client_unresolved"].includes(i.code));
+  return (
+    <ActionForm action={decideEntryAction} onSuccess={onSaved} className="flex flex-wrap items-end gap-3 rounded-lg border border-c-border bg-c-surface-2 p-3">
+      <input type="hidden" name="ref" value={e.ref} />
+      <label className="text-xs font-medium">
+        <span className="mb-1 block">What to do</span>
+        <select name="action" value={action} onChange={(ev) => setAction(ev.target.value)} className={cn(inputClass, "w-60 pr-8")}>
+          {actions.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      </label>
+      {action === "task" && (
+        <label className="min-w-56 flex-1 text-xs font-medium">
+          <span className="mb-1 block">Task title</span>
+          <input name="title" required maxLength={200} defaultValue={e.createsTask ? e.taskTitle ?? "" : ""} placeholder="What the work is" className={inputClass} />
+        </label>
+      )}
+      {action === "update" && (
+        <label className="min-w-56 flex-1 text-xs font-medium">
+          <span className="mb-1 block">Task</span>
+          <select name="target" defaultValue={tasks.some((t) => t.key === e.taskKey) ? e.taskKey! : ""} className={cn(inputClass, "pr-8")}>
+            <option value="">Choose…</option>
+            {tasks.length > 0 && <optgroup label={`${e.client}: tasks in this import`}>{tasks.map((t) => <option key={t.key} value={t.key}>{t.title}{t.taskId ? "" : " (new)"}</option>)}</optgroup>}
+            {crmTasks.length > 0 && <optgroup label="Tasks already in the CRM">{crmTasks.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</optgroup>}
+          </select>
+        </label>
+      )}
+      {details && (
+        <label className="text-xs font-medium">
+          <span className="mb-1 block">Date</span>
+          <input type="date" name="date" defaultValue={e.finalDate ?? ""} className={cn(inputClass, "w-40")} />
+        </label>
+      )}
+      {details && !e.designers.length && (
+        <label className="text-xs font-medium">
+          <span className="mb-1 block">Designer</span>
+          <select name="employeeId" defaultValue="" className={cn(inputClass, "w-52 pr-8")}>
+            <option value="">Not named</option>
+            {employees.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </label>
+      )}
+      <SubmitButton size="sm">Save</SubmitButton>
+      {mapping && <p className="w-full text-xs text-c-muted">Choose the designer or project under “Designers” or “Clients” above first; that settles every entry with the same name.</p>}
+    </ActionForm>
+  );
+}

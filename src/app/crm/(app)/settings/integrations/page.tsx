@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { DesignerWork } from "@/components/crm/DesignerWork";
 import { CsvUploadForm, PreviewImportButtons, RemoveUploadButton } from "@/components/crm/integrations";
 import { SheetPreviewBoundary, SheetPreviewError } from "@/components/crm/sheet-preview-boundary";
 import { SheetTable } from "@/components/crm/sheet-table";
@@ -260,6 +261,8 @@ export default async function IntegrationsPage() {
             </CardBody>
           )}
         </Card>
+
+        <DesignerWork viewer={viewer} tz={tz} />
       </div>
     </>
   );

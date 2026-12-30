@@ -24,22 +24,24 @@ export type Database = NodePgDatabase<typeof schema>;
 /** A transaction handle; accepts the same queries as `db`. */
 export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
-type Holder = { db?: Database; pool?: Pool; pglite?: PGlite };
+type Holder = { pool?: Pool; pglite?: PGlite };
 const holder: Holder = ((globalThis as { __midisCrmDb?: Holder }).__midisCrmDb ??= {});
 
 export const PGLITE_DIR = path.join(process.cwd(), ".data", "pglite");
 
-function create(): Database {
+function connect(): Pool | PGlite {
+  const open = holder.pool ?? holder.pglite;
+  if (open) return open;
+
   const url = process.env.DATABASE_URL;
   if (url) {
-    holder.pool = new Pool({
+    return (holder.pool = new Pool({
       connectionString: url,
       // Serverless functions each hold their own pool; keep it small and let
       // Neon's pooled endpoint do the multiplexing.
       max: Number(process.env.DATABASE_POOL_MAX ?? 5),
       idleTimeoutMillis: 10_000,
-    });
-    return drizzlePg(holder.pool, { schema });
+    }));
   }
 
   if (process.env.VERCEL || process.env.NODE_ENV === "production" && !process.env.CRM_ALLOW_EMBEDDED_DB) {
@@ -50,13 +52,24 @@ function create(): Database {
   }
 
   mkdirSync(path.dirname(PGLITE_DIR), { recursive: true });
-  holder.pglite = new PGlite(PGLITE_DIR);
-  // Same query-builder API; the cast only unifies the driver-specific result type.
-  return drizzlePglite(holder.pglite, { schema }) as unknown as Database;
+  return (holder.pglite = new PGlite(PGLITE_DIR));
 }
 
+/**
+ * The connection is shared across hot reloads (globalThis), but the query
+ * builder is not: it remembers the tables it was built with. Kept per copy of
+ * this module, it is rebuilt when `next dev` reloads an edited schema, so
+ * `db.query.<new table>` works without restarting the server.
+ */
+let built: { client: Pool | PGlite; db: Database } | undefined;
+
 function real(): Database {
-  return (holder.db ??= create());
+  const client = connect();
+  if (built?.client !== client) {
+    // Same query-builder API; the cast only unifies the driver-specific result type.
+    built = { client, db: holder.pool ? drizzlePg(holder.pool, { schema }) : (drizzlePglite(client as PGlite, { schema }) as unknown as Database) };
+  }
+  return built.db;
 }
 
 export const db: Database = new Proxy({} as Database, {
@@ -83,7 +96,7 @@ export async function migrateDb(migrationsFolder: string) {
 export async function closeDb() {
   await holder.pool?.end();
   await holder.pglite?.close();
-  holder.db = holder.pool = holder.pglite = undefined;
+  holder.pool = holder.pglite = built = undefined;
 }
 
 export { schema };

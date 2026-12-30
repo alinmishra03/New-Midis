@@ -45,3 +45,6 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# designer workbook and other private sample files (never commit)
+/sample-data/
