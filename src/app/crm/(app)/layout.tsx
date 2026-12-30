@@ -7,6 +7,7 @@ import { requireViewer } from "@/crm/auth/dal";
 import { blobEnabled } from "@/crm/lib/storage";
 import { visibleNav } from "@/crm/nav";
 import { getBirthdayGreeting } from "@/crm/services/birthdays";
+import { hasMyWork } from "@/crm/services/my-work";
 import { unreadCount } from "@/crm/services/notifications";
 import { runReminders } from "@/crm/services/reminders";
 
@@ -19,12 +20,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const viewer = await requireViewer();
   // The viewer's own birthday greeting, if today is their birthday and they haven't dismissed it.
   // Never fails the page: on any error there is simply no greeting.
-  const [unread, birthday] = await Promise.all([
+  const [unread, birthday, myWork] = await Promise.all([
     unreadCount(viewer.userId),
     getBirthdayGreeting(viewer).catch((e) => {
       console.error("[birthday popup]", e instanceof Error ? e.name : "error");
       return null;
     }),
+    hasMyWork(viewer),
   ]);
   // Display preference only (desktop sidebar collapsed or not); has no effect on access.
   const sidebarCollapsed = (await cookies()).get("crm_sidebar")?.value === "collapsed";
@@ -36,7 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // 10 MB aren't cut off by the ~4.5 MB Vercel Function request-body limit.
     <DirectUploadProvider enabled={blobEnabled()} userId={viewer.userId}>
       <AppShell
-        nav={visibleNav(viewer.permissions, viewer.role.key)}
+        nav={visibleNav(viewer.permissions, viewer.role.key, myWork)}
         unread={unread}
         sidebarCollapsed={sidebarCollapsed}
         user={{

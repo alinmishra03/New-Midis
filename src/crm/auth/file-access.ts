@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/crm/db";
 import { candidates, documents, employees, files, interviews, leaveRequests, projectMembers, taskAttachments, tasks } from "@/crm/db/schema";
+import { peopleNamedOn } from "@/crm/services/workbook-people";
 import { can, isInTeam, type Viewer } from "./dal";
 
 /**
@@ -52,7 +53,7 @@ export async function canViewFile(viewer: Viewer, fileId: string): Promise<typeo
   return null;
 }
 
-/** Task visibility: all with tasks.view_all; otherwise assignee, creator, project member, or the assignee's manager. */
+/** Task visibility: all with tasks.view_all; otherwise assignee, creator, project member, someone the imported sheets name on it, or the assignee's manager. */
 export async function canViewAnyTask(viewer: Viewer, taskIds: string[]): Promise<boolean> {
   if (!taskIds.length) return false;
   if (can(viewer, "tasks.view_all")) return true;
@@ -67,6 +68,6 @@ export async function canViewAnyTask(viewer: Viewer, taskIds: string[]): Promise
     }
     if (t.assigneeId && (await isInTeam(viewer, t.assigneeId))) return true;
   }
-  return false;
+  return [...(await peopleNamedOn(rows.map((t) => t.id))).values()].some((list) => list.some((p) => p.id === me));
 }
 

@@ -10,6 +10,7 @@ import { storeUpload, type UploadInput } from "@/crm/lib/storage";
 import { formatDate, type ISODate } from "@/crm/lib/time";
 import { employeeDisplayName, notifyAdmins } from "./admin-notifications";
 import { notify, userIdForEmployee } from "./notifications";
+import { isNamedOn } from "./workbook-people";
 
 /*
  * Tasks & projects.
@@ -20,13 +21,14 @@ import { notify, userIdForEmployee } from "./notifications";
  * - See a project: tasks.view_all (read-only, e.g. HR), its owner, or a member.
  * - Manage a project (edit, members): its owner or a lead; a Super Admin
  *   manages every project.
- * - See a task: tasks.view_all, assignee, creator, project member, or the
- *   assignee's manager (canViewAnyTask).
+ * - See a task: tasks.view_all, assignee, creator, project member, someone
+ *   the imported sheets name on it, or the assignee's manager (canViewAnyTask).
  * - Create a task in a project: project managers and members; assign only
  *   to project members. Personal tasks (no project): assign to yourself, or
  *   to your reporting tree if you're a manager.
  * - Update status/progress: assignee, creator, project lead/owner, a Super
- *   Admin, or the assignee's manager.
+ *   Admin, the assignee's manager, or anyone the imported sheets name on the
+ *   task (workbook-people.ts).
  * - Edit details / delete: creator, project lead/owner, or a Super Admin.
  * - Comment / attach: anyone who can see the task.
  */
@@ -172,7 +174,7 @@ async function taskRole(viewer: Viewer, task: typeof tasks.$inferSelect) {
   const proj = task.projectId ? await projectRole(viewer, task.projectId) : null;
   const managerOfAssignee = !!task.assigneeId && (await isInTeam(viewer, task.assigneeId));
   const edit = isSuperAdmin(viewer) || (!!empId && task.createdById === empId) || !!proj?.manage;
-  const progress = edit || (!!empId && task.assigneeId === empId) || managerOfAssignee;
+  const progress = edit || (!!empId && task.assigneeId === empId) || managerOfAssignee || (!!empId && (await isNamedOn(task.id, empId)));
   const view = progress || (await canViewAnyTask(viewer, [task.id]));
   return { view, progress, edit, proj };
 }
